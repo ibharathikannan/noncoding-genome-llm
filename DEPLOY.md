@@ -1,0 +1,207 @@
+# Deploying p8-dashboard
+
+The pipeline is the same one StockSense uses, so the path is already proven:
+push to `main` → GitHub Actions builds the image and pushes it to Azure
+Container Registry → an ACR webhook restarts the Azure Web App on the new image.
+
+```
+push to main ──▶ GitHub Actions ──▶ mlprojectdocker.azurecr.io/p8-dashboard:latest
+                                             │
+                                      ACR webhook (one-time setup)
+                                             ▼
+                                    Azure Web App restarts
+```
+
+**Nothing in this repository has been applied to Azure.** The workflow file is
+written and committed; the one-time Azure and GitHub setup below is yours to
+run. No image has been built or pushed from here, and no Azure resource or
+webhook was created.
+
+---
+
+## One-time setup
+
+### 1. The two GitHub secrets
+
+The workflow authenticates to ACR with `ACR_USERNAME` and `ACR_PASSWORD` and
+nothing else. Get them from the registry's admin user:
+
+```powershell
+az acr credential show --name mlprojectdocker --query "{username:username,password:passwords[0].value}" -o tsv
+```
+
+Add them as **repository** secrets (Settings → Secrets and variables → Actions →
+New repository secret), named exactly `ACR_USERNAME` and `ACR_PASSWORD`.
+
+> Never put these in a file in the repository, in `.env`, or in the image. The
+> workflow is the only thing that reads them.
+
+### 2. The Web App
+
+Create a Web App for Containers pointing at the image. Pick your own app name;
+`p8-dashboard-g13` is used below.
+
+```powershell
+az webapp create --resource-group <your-resource-group> --plan <your-app-service-plan> --name p8-dashboard-g13 --deployment-container-image-name mlprojectdocker.azurecr.io/p8-dashboard:latest
+```
+
+```powershell
+az webapp config appsettings set --resource-group <your-resource-group> --name p8-dashboard-g13 --settings WEBSITES_PORT=3000
+```
+
+`WEBSITES_PORT=3000` matters: the container publishes only 3000 (Next.js), and
+uvicorn stays on `127.0.0.1:8000` where nothing outside the container can reach
+it.
+
+Let the Web App pull from ACR with its managed identity:
+
+```powershell
+az webapp config set --resource-group <your-resource-group> --name p8-dashboard-g13 --generic-configurations "{\"acrUseManagedIdentityCreds\": true}"
+```
+
+```powershell
+az role assignment create --assignee $(az webapp identity assign --resource-group <your-resource-group> --name p8-dashboard-g13 --query principalId -o tsv) --role AcrPull --scope $(az acr show --name mlprojectdocker --query id -o tsv)
+```
+
+### 3. Application settings
+
+Every value in `backend/.env.example` is an app setting here. The ones that must
+be set:
+
+| Setting | Value |
+|---|---|
+| `WEBSITES_PORT` | `3000` |
+| `ENVIRONMENT` | `production` — hides `/docs` and rejects the sample JWT secret |
+| `POSTGRES_HOST` | your Azure Database for PostgreSQL host |
+| `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | your database |
+| `POSTGRES_SSLMODE` | `require` — Azure PostgreSQL will not accept less |
+| `JWT_SECRET_KEY` | a real secret, 32+ characters (see below) |
+| `COOKIE_SECURE` | `true` — the app is served over HTTPS |
+| `FIRST_ADMIN_EMAIL` / `FIRST_ADMIN_PASSWORD` | the bootstrap administrator |
+| `ALLOW_REGISTRATION` | `false` in production, unless self-signup is wanted |
+| `P8_RUNS_DIR` | `/app/runs` (see "Training runs" below) |
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+```powershell
+az webapp config appsettings set --resource-group <your-resource-group> --name p8-dashboard-g13 --settings ENVIRONMENT=production COOKIE_SECURE=true POSTGRES_SSLMODE=require P8_RUNS_DIR=/app/runs
+```
+
+Set the secrets interactively in the portal, or from Key Vault references — not
+on a command line that lands in your shell history.
+
+The schema is created on first startup, so there is no migration step. If you
+would rather create it ahead of time, run `backend/schema.sql` against the
+database yourself.
+
+### 4. The ACR webhook (continuous deployment)
+
+This is what makes a push to `main` reach the running site. Create it once:
+
+```powershell
+az acr webhook create --registry mlprojectdocker --name p8dashboardg13 --uri $(az webapp deployment container config --resource-group <your-resource-group> --name p8-dashboard-g13 --enable-cd true --query CI_CD_URL -o tsv) --actions push --scope p8-dashboard:latest
+```
+
+The `--scope` is what keeps it from firing on every other image in the shared
+registry. Check it fired with `az acr webhook list-events --registry
+mlprojectdocker --name p8dashboardg13`.
+
+### 5. Training runs in the container
+
+The image deliberately does **not** contain `runs/` — checkpoints are ~11 MB
+each and training artefacts have no business in a web image. `P8_RUNS_DIR`
+defaults to `/app/runs`, which is an empty directory in the image: the research
+pages render their empty state and the backend logs one warning at boot.
+
+To serve real runs, mount a share at `/app/runs`:
+
+```powershell
+az webapp config storage-account add --resource-group <your-resource-group> --name p8-dashboard-g13 --custom-id p8runs --storage-type AzureFiles --account-name <storage-account> --share-name p8-runs --access-key <key> --mount-path /app/runs
+```
+
+Then upload the run directories (`history.json`, `scaling_decisions.json`,
+`model_config.json`; `checkpoint.pt` is optional — only its file size is read)
+to that file share. The reader picks up new files on the next request, with a
+`P8_CACHE_SECONDS` delay; no restart.
+
+If you would rather keep the dashboard local to the training machine, skip this
+entirely and run the container as in the README, with a bind mount.
+
+---
+
+## Deploying
+
+After the setup above, deployment is a push:
+
+```powershell
+git push origin main
+```
+
+GitHub Actions builds the image, pushes `p8-dashboard:latest`, and the webhook
+restarts the Web App. Watch it:
+
+```powershell
+gh run watch
+```
+
+```powershell
+az webapp log tail --resource-group <your-resource-group> --name p8-dashboard-g13
+```
+
+To build and push by hand (for a one-off, or to test the image before wiring up
+Actions):
+
+```powershell
+az acr login --name mlprojectdocker
+```
+
+```powershell
+docker build -t mlprojectdocker.azurecr.io/p8-dashboard:latest .
+```
+
+```powershell
+docker push mlprojectdocker.azurecr.io/p8-dashboard:latest
+```
+
+---
+
+## Checking a deployment
+
+```powershell
+curl https://p8-dashboard-g13.azurewebsites.net/api/health
+```
+
+`{"status":"ok"}` means the container is up **and** reached the database; a 503
+means uvicorn is running but Postgres is not reachable — check
+`POSTGRES_SSLMODE=require` and the database firewall rule allowing Azure
+services.
+
+Other things worth checking on a first deployment:
+
+- The login page loads and signing in as `FIRST_ADMIN_EMAIL` works. If the
+  cookie does not stick, `COOKIE_SECURE` is `true` and the site is HTTPS.
+- `/docs` returns 404. If it does not, `ENVIRONMENT` is not `production`.
+- The container boots at all. If the Web App restarts in a loop, read the log
+  stream: a `JWT_SECRET_KEY` shorter than 32 characters, or still the sample
+  value with `ENVIRONMENT=production`, makes the backend refuse to start — by
+  design — and `start.sh` then exits the container.
+
+---
+
+## Rollback
+
+Images are tagged `latest` only, so roll back by digest:
+
+```powershell
+az acr manifest list-metadata --name mlprojectdocker/p8-dashboard --orderby time_desc --query "[].{digest:digest,time:timestamp}" -o table
+```
+
+```powershell
+az webapp config container set --resource-group <your-resource-group> --name p8-dashboard-g13 --container-image-name mlprojectdocker.azurecr.io/p8-dashboard@sha256:<digest>
+```
+
+Set it back to `:latest` afterwards, or the webhook will have nothing to update.
+If you expect to roll back often, add a `${{ github.sha }}` tag alongside
+`latest` in `.github/workflows/cicd.yaml` and deploy that instead.

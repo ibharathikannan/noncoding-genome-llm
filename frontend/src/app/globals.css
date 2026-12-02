@@ -1,0 +1,157 @@
+@import "tailwindcss";
+
+/* Theme tokens — restyle the whole app by changing these.
+   This app is dark-only: there is no light palette to keep in step, so the
+   tokens below are the single source of truth for colour. */
+@theme {
+  /* Brand: cyan. Used for chrome (active nav, primary buttons, focus rings)
+     and deliberately NOT for chart series, so a button never reads as data. */
+  --color-brand-200: #a5f3fc;
+  --color-brand-300: #67e8f9;
+  --color-brand-400: #22d3ee;
+  --color-brand-500: #06b6d4;
+  --color-brand-600: #0891b2;
+  --color-brand-700: #0e7490;
+
+  /* Surfaces. `canvas` is the page, `surface` a card, `raised` a nested panel
+     or table header, `sidebar` the fixed navigation column. */
+  --color-canvas: #0a0f1a;
+  --color-surface: #111826;
+  --color-raised: #182030;
+  --color-sidebar: #0c121e;
+  --color-sidebar-hover: #182030;
+  --color-sidebar-active: #1d2838;
+  --color-line: #1f2a3c;
+
+  /* Text. `muted` keeps >= 4.5:1 on both canvas and surface. */
+  --color-ink: #e8eef7;
+  --color-muted: #94a6bf;
+
+  /* Chart series — the categorical slots, in fixed order, stepped for this
+     dark surface and validated (lightness band, chroma floor, adjacent CVD
+     separation >= 8, normal-vision >= 15, >= 3:1 contrast vs #111826).
+     Assign by entity in this order; never cycle and never recolour on filter. */
+  --color-series-1: #338ced; /* blue   */
+  --color-series-2: #e76624; /* orange */
+  --color-series-3: #00a888; /* aqua   */
+  --color-series-4: #d28e05; /* yellow */
+
+  /* A published reference value is never a series: it is an annotation, drawn
+     as a dashed violet rule with its own label. */
+  --color-reference: #9887ef;
+
+  /* Status. Reserved for state, never reused as "series 5"; always shipped
+     with an icon and a text label, never colour alone. */
+  --color-good: #0aac23;
+  --color-warning: #d28e05;
+  --color-critical: #eb6263;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.3);
+  --shadow-pop: 0 10px 30px -8px rgb(0 0 0 / 0.65), 0 2px 6px rgb(0 0 0 / 0.4);
+
+  --animate-fade-in: fade-in 0.2s ease-out both;
+  --animate-fade-in-up: fade-in-up 0.25s ease-out both;
+  --animate-pop-in: pop-in 0.14s ease-out both;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes fade-in-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, monospace;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* One consistent keyboard focus ring everywhere (components can still override it). */
+:focus-visible {
+  outline: 2px solid var(--color-brand-400);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-brand-500) 45%, transparent);
+  color: var(--color-ink);
+}
+
+/* Slim scrollbars for the sidebar and scrollable tables. */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(148 163 184 / 0.35) transparent;
+}
+
+/* The app's PasswordInput has its own show/hide toggle; hide Edge's built-in one so it doesn't show twice. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
+/* The scaling-decisions page is meant to be printed and filed: the supervisor's
+   written approval requires a documented record of every reduction. Drop the
+   app chrome, and ink on white so it is legible on paper. */
+@media print {
+  @page {
+    margin: 16mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .print-hide {
+    display: none !important;
+  }
+
+  .print-plain {
+    background: #fff !important;
+    border-color: #bbb !important;
+    box-shadow: none !important;
+    color: #000 !important;
+  }
+
+  .print-break-inside-avoid {
+    break-inside: avoid;
+  }
+}

@@ -1,0 +1,32 @@
+name: Build and Push to ACR
+
+on:
+  push:
+    branches:
+      - main  # Triggers the pipeline when you push to main branch
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+    # 1. Checkout repository code
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    # 2. Log in to Azure Container Registry (ACR)
+    - name: Log in to Azure Container Registry
+      uses: docker/login-action@v3
+      with:
+        registry: mlprojectdocker.azurecr.io
+        username: ${{ secrets.ACR_USERNAME }}
+        password: ${{ secrets.ACR_PASSWORD }}
+
+    # 3. Build the Docker Image and push it to your registry
+    - name: Build and Push Docker Image
+      run: |
+        docker build -t mlprojectdocker.azurecr.io/p8-dashboard:latest .
+        docker push mlprojectdocker.azurecr.io/p8-dashboard:latest
+
+    # NOTE: Continuous Deployment is an ACR webhook on the Web App, created once
+    # by hand (see DEPLOY.md). It fires on a push of p8-dashboard:latest and
+    # restarts the Web App on the new image -- no extra GitHub secrets needed.

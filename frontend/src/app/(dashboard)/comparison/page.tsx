@@ -1,0 +1,355 @@
+"use client";
+
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { GitCompareArrows } from "lucide-react";
+import { GroupedBarChart } from "@/components/charts/BarChart";
+import { ChartCard, LegendSwatch, REFERENCE_COLOR, SERIES_COLORS, dataTableClass } from "@/components/charts/shared";
+import { RequirePermission } from "@/components/RequirePermission";
+import {
+  Alert,
+  Badge,
+  Card,
+  DefinitionList,
+  EmptyState,
+  PageHeader,
+  PageLoader,
+  Select,
+  Stat,
+} from "@/components/ui";
+import { formatCount, formatDelta, formatJsonValue, formatMetric, humanizeKey } from "@/lib/format";
+import { useFetch } from "@/lib/hooks";
+import type { PretrainedVsRandom } from "@/lib/types";
+import { p8Service } from "@/services/p8";
+
+/** The arms `finetune.py --compare-random` writes, in the order they are shown. */
+const ARMS = [
+  { key: "pretrained", label: "Pretrained encoder" },
+  { key: "random_init", label: "Random init" },
+] as const;
+
+/** Metrics the aggregate block carries, in the order the page shows them. */
+const METRICS = [
+  { key: "f1", label: "F1" },
+  { key: "auroc", label: "AUROC" },
+  { key: "auprc", label: "AUPRC" },
+  { key: "mcc", label: "MCC" },
+  { key: "precision", label: "Precision" },
+  { key: "recall", label: "Recall (Sn)" },
+] as const;
+
+function Comparison() {
+  const params = useSearchParams();
+  const runs = useFetch(["runs"], () => p8Service.runs());
+  const [selected, setSelected] = useState<string | null>(null);
+  const run = selected ?? params.get("run") ?? runs.data?.[0]?.name ?? null;
+
+  const comparison = useFetch(run ? ["comparison", run] : null, () => p8Service.comparison(run!));
+
+  if (runs.error) return <Alert>{runs.error.message}</Alert>;
+  if (!runs.data) return <PageLoader />;
+
+  const data = comparison.data;
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Phase-3 exit test"
+        title="Pretrained vs random init"
+        description="Does pretraining actually help on the downstream task? The comparison is cross-validated and run with an identically shaped randomly initialised model as the control."
+        actions={
+          runs.data.length > 1 && (
+            <Select
+              aria-label="Run"
+              value={run ?? ""}
+              onChange={(e) => setSelected(e.target.value)}
+              className="min-w-48"
+            >
+              {runs.data.map((r) => (
+                <option key={r.name} value={r.name}>
+                  {r.name}
+                  {r.has_comparison ? " — has result" : ""}
+                </option>
+              ))}
+            </Select>
+          )
+        }
+      />
+
+      {comparison.error && <Alert>{comparison.error.message}</Alert>}
+      {!data && !comparison.error && <PageLoader />}
+
+      {data && (data.source_file === null ? <Waiting run={run!} data={data} /> : <Results data={data} />)}
+    </>
+  );
+}
+
+/** The expected state until the fine-tuning stage has been run. */
+function Waiting({ run, data }: { run: string; data: PretrainedVsRandom }) {
+  return (
+    <div className="space-y-6">
+      <Card>
+        <EmptyState icon={GitCompareArrows} title="No comparison result for this run yet">
+          This page renders the JSON that{" "}
+          <code className="rounded bg-raised px-1.5 py-0.5 text-xs">scripts/finetune.py --compare-random --out</code>{" "}
+          writes. Nothing of that shape is in the <code className="text-xs">{run}</code> run directory, so there is
+          nothing to plot — the fine-tuning stage has not been run against this checkpoint.
+        </EmptyState>
+      </Card>
+
+      <Card className="p-6">
+        <h2 className="text-sm font-semibold">How to produce it</h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-muted">
+          Run the fine-tuning script in the training project with both arms and an output path inside this run&apos;s
+          directory. The dashboard picks the file up on the next load; no restart and no configuration change.
+        </p>
+        <pre className="scroll-thin mt-4 overflow-x-auto rounded-lg border border-line bg-canvas p-4 text-xs leading-relaxed">
+          <code>{`python scripts/finetune.py \\
+  --checkpoint runs/${run}/checkpoint.pt \\
+  --compare-random \\
+  --out runs/${run}/comparison.json`}</code>
+        </pre>
+        <p className="mt-3 text-xs leading-relaxed text-muted">
+          Any <code>.json</code> file in the run directory with a <code>results</code> object is read, so the filename
+          is free.
+        </p>
+      </Card>
+
+      {/* The reference figures are worth showing even with no local result:
+          they are what the local result will be read against. */}
+      <ReferenceContext data={data} />
+    </div>
+  );
+}
+
+function Results({ data }: { data: PretrainedVsRandom }) {
+  const presentArms = ARMS.filter((arm) => data.arms[arm.key]);
+  const metrics = METRICS.filter((metric) => presentArms.some((arm) => data.arms[arm.key]?.aggregate[metric.key]));
+  const folds = presentArms.map((arm) => data.arms[arm.key]?.fold_count ?? 0).find((n) => n > 0);
+  const helped = data.f1_gain != null && data.f1_gain > 0;
+
+  return (
+    <div className="space-y-6">
+      <Card className="grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat
+          label="F1 gain from pretraining"
+          value={formatDelta(data.f1_gain, 4)}
+          tone={helped ? "brand" : "ink"}
+          hint={
+            data.f1_gain == null
+              ? "Needs both arms in the result file."
+              : helped
+                ? "Pretrained beats random init — the phase-3 exit test passes."
+                : "Pretraining did not help on this run. Check the step count and that the checkpoint's k matches."
+          }
+        />
+        {presentArms.map((arm) => (
+          <Stat
+            key={arm.key}
+            label={`${arm.label} F1`}
+            value={formatMetric(data.arms[arm.key]?.aggregate.f1?.mean)}
+            hint={
+              data.arms[arm.key]?.aggregate.f1
+                ? `± ${formatMetric(data.arms[arm.key]!.aggregate.f1!.std)} across folds`
+                : undefined
+            }
+          />
+        ))}
+        <Stat
+          label="Cross-validation"
+          value={folds ? `${folds} folds` : "—"}
+          hint={
+            <>
+              Result read from <code className="text-xs">{data.source_file}</code>
+            </>
+          }
+        />
+      </Card>
+
+      {data.f1_gain != null && (
+        <Alert tone={helped ? "success" : "warning"}>
+          {helped ? (
+            <>
+              Pretraining is worth <strong>{formatDelta(data.f1_gain, 4)}</strong> F1 over an identically shaped
+              randomly initialised model. For scale, Supplementary Table S7 reports{" "}
+              {formatDelta(
+                (data.reference_promoter_f1["TATA+"]?.pretrain_2ep ?? 0) -
+                  (data.reference_promoter_f1["TATA+"]?.random_init ?? 0),
+                3,
+              )}{" "}
+              at 2 epochs on TATA+ at full scale — a different task size and a vastly larger pretraining corpus, so
+              this is orientation rather than a like-for-like comparison.
+            </>
+          ) : (
+            <>
+              Pretraining did not help here ({formatDelta(data.f1_gain, 4)} F1). Before reading that as a finding,
+              check the obvious causes: enough pretraining steps, the checkpoint&apos;s k matching this task&apos;s k,
+              the encoder weights actually loading, and the task being learnable at all.
+            </>
+          )}
+        </Alert>
+      )}
+
+      <ChartCard
+        title="Cross-validated metrics, both arms"
+        description="Mean across folds, with whiskers at ± one standard deviation. Bars start at zero; every metric on this axis runs 0–1."
+        legend={
+          <>
+            {presentArms.map((arm, i) => (
+              <LegendSwatch key={arm.key} color={SERIES_COLORS[i]}>
+                {arm.label}
+              </LegendSwatch>
+            ))}
+            {data.reference_promoter_f1["TATA+"] && (
+              <LegendSwatch color={REFERENCE_COLOR} dashed>
+                S7 TATA+ at 32ep (full scale)
+              </LegendSwatch>
+            )}
+          </>
+        }
+        note={
+          <>
+            MCC and AUROC are reported alongside F1 on purpose: the paper reports F1 and AUROC, the supervisor&apos;s
+            group reports Sn/Sp/Acc/MCC, and quoting both makes the two literatures comparable. The dashed rule is the
+            published TATA+ F1 at 32 pretraining epochs, shown for scale only — it was measured on a different task
+            size with a far larger pretraining corpus.
+          </>
+        }
+        table={
+          <table className={dataTableClass}>
+            <thead>
+              <tr>
+                <th>Metric</th>
+                {presentArms.map((arm) => (
+                  <th key={arm.key}>{arm.label}</th>
+                ))}
+                <th>Difference</th>
+              </tr>
+            </thead>
+            <tbody>
+              {metrics.map((metric) => {
+                const pre = data.arms.pretrained?.aggregate[metric.key];
+                const rnd = data.arms.random_init?.aggregate[metric.key];
+                return (
+                  <tr key={metric.key}>
+                    <td>{metric.label}</td>
+                    {presentArms.map((arm) => {
+                      const stat = data.arms[arm.key]?.aggregate[metric.key];
+                      return (
+                        <td key={arm.key}>
+                          {stat ? `${formatMetric(stat.mean)} ± ${formatMetric(stat.std)}` : "—"}
+                        </td>
+                      );
+                    })}
+                    <td>{pre && rnd ? formatDelta(pre.mean - rnd.mean) : "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        }
+      >
+        <GroupedBarChart
+          groups={metrics.map((m) => m.label)}
+          max={1}
+          formatValue={(v) => v.toFixed(3)}
+          referenceAt={
+            data.reference_promoter_f1["TATA+"]
+              ? { value: data.reference_promoter_f1["TATA+"].pretrain_32ep, label: "S7 TATA+ 32ep" }
+              : undefined
+          }
+          series={presentArms.map((arm) => ({
+            label: arm.label,
+            values: metrics.map((m) => data.arms[arm.key]?.aggregate[m.key]?.mean ?? null),
+            errors: metrics.map((m) => data.arms[arm.key]?.aggregate[m.key]?.std ?? null),
+          }))}
+        />
+      </ChartCard>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="p-6">
+          <h2 className="text-sm font-semibold">Fine-tuning configuration</h2>
+          <p className="mt-1 text-sm text-muted">
+            The <code className="text-xs">config</code> block from{" "}
+            <code className="text-xs">{data.source_file}</code>, as the script wrote it.
+          </p>
+          <div className="mt-4">
+            {Object.keys(data.config).length > 0 ? (
+              <DefinitionList
+                rows={Object.entries(data.config).map(([key, value]) => [
+                  humanizeKey(key),
+                  <span key={key} className="font-mono text-xs break-all">
+                    {formatJsonValue(value)}
+                  </span>,
+                ])}
+              />
+            ) : (
+              <p className="text-sm text-muted">The result file records no configuration block.</p>
+            )}
+          </div>
+        </Card>
+        <ReferenceContext data={data} />
+      </div>
+    </div>
+  );
+}
+
+/** Supplementary Table S7, as the yardstick this comparison is read against. */
+function ReferenceContext({ data }: { data: PretrainedVsRandom }) {
+  const tasks = Object.keys(data.reference_promoter_f1);
+  if (tasks.length === 0) return null;
+
+  return (
+    <Card className="p-6">
+      <h2 className="text-sm font-semibold">What the paper found (Table S7)</h2>
+      <p className="mt-1 text-sm leading-relaxed text-muted">
+        The benefit lands almost entirely on the smallest labelled set. That is why this comparison matters more than
+        its absolute numbers: the question is whether a small-corpus checkpoint reproduces the <em>shape</em> of that
+        effect.
+      </p>
+      <table className={`${dataTableClass} mt-4`}>
+        <thead>
+          <tr>
+            <th>Set</th>
+            <th>Positives</th>
+            <th>Random</th>
+            <th>+32ep</th>
+            <th>Gain</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tasks.map((task) => {
+            const row = data.reference_promoter_f1[task]!;
+            const gain = row.pretrain_32ep - row.random_init;
+            return (
+              <tr key={task}>
+                <td>{task}</td>
+                <td>{formatCount(row.n_positive)}</td>
+                <td>{formatMetric(row.random_init, 3)}</td>
+                <td>{formatMetric(row.pretrain_32ep, 3)}</td>
+                <td>
+                  {task === "TATA+" ? (
+                    <Badge tone="brand">{formatDelta(gain, 3)}</Badge>
+                  ) : (
+                    <span className="text-muted">{formatDelta(gain, 3)}</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </Card>
+  );
+}
+
+export default function ComparisonPage() {
+  return (
+    <RequirePermission permission="p8:read">
+      {/* useSearchParams needs a Suspense boundary for static rendering. */}
+      <Suspense fallback={<PageLoader />}>
+        <Comparison />
+      </Suspense>
+    </RequirePermission>
+  );
+}
