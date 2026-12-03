@@ -15,5 +15,9 @@ backend/tests
 # torch in it. The image copies only backend/app, frontend/public and the Next
 # build output, so none of this was in the image anyway.
 research/
+# ...except the model architecture, which the backend imports to rebuild the
+# network it loads Hugging Face weights into.
+!research/src
+!research/src/logo
 README.md
 DEPLOY.md

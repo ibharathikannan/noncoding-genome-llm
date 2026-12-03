@@ -7,9 +7,10 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routers import auth, p8, profile, roles, users
+from app.api.routers import auth, p8, predict, profile, roles, users
 from app.core.config import Settings, get_settings
 from app.db.postgres import create_pool, ensure_schema
+from app.ml import model_service
 from app.seed import seed_defaults
 from app.services.errors import ServiceError
 
@@ -27,6 +28,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await ensure_schema(pool)
             await seed_defaults(pool, settings)
             app.state.db = pool
+            # The API answers immediately; the classifier loads behind it, so a
+            # slow or unreachable Hugging Face never delays or blocks start-up.
+            model_service.load_in_background(settings)
             if not settings.p8_runs_dir.is_dir():
                 # Not fatal: the research pages render their empty state, and a
                 # mounted volume may appear later. Worth one loud line at boot.
@@ -77,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(roles.router)
     app.include_router(profile.router)
     app.include_router(p8.router)
+    app.include_router(predict.router)
 
     return app
 

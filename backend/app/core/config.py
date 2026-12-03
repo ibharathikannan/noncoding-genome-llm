@@ -59,6 +59,32 @@ class Settings(BaseSettings):
         """An empty P8_RUNS_DIR means "use the default", not "the current directory"."""
         return DEFAULT_RUNS_DIR if isinstance(value, str) and not value.strip() else value
 
+    # --- Inference model ----------------------------------------------------
+    # The promoter classifier is pulled from Hugging Face at start-up and held
+    # in memory, the same way the NeuroLens backend does it. Inference is
+    # CPU-only: the model is ~4 MB and a single 300 bp sequence is milliseconds.
+    hf_repo_id: str = "Bharathikannan/logo-p8-chr22-3mer"
+    hf_classifier_filename: str = "classifier.safetensors"
+    hf_config_filename: str = "classifier_config.json"
+    hf_revision: str = ""          # pin a commit for reproducible deployments
+    hf_token: str = ""             # only needed for a private repository
+    # Fallback when Hugging Face is unreachable, and what local development uses.
+    local_model_path: Path = DEFAULT_RUNS_DIR / "chr22-3mer-long" / "classifier.pt"
+    # Where the logo package lives, so the backend can rebuild the architecture.
+    # In the container the Dockerfile copies research/src/logo to /app/logo and
+    # this is unused.
+    model_code_dir: Path = REPO_ROOT / "research" / "src"
+    # Start without loading a model. The tests use this; so does any deployment
+    # that only wants the research pages.
+    skip_model_load: bool = False
+    # Longest sequence a prediction request may carry, in bases.
+    max_predict_bp: int = Field(20_000, ge=300)
+
+    @field_validator("hf_revision", "hf_token", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value):
+        return "" if value is None else value
+
     api_host: str = "0.0.0.0"
     api_port: int = 8000
     cors_origins: str = "http://localhost:3000"

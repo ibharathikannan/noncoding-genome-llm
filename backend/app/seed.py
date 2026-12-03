@@ -29,7 +29,7 @@ SYSTEM_ROLES = [
     {
         "name": RESEARCHER_ROLE,
         "description": "Read-only access to the pretraining runs and results. No user administration.",
-        "permissions": ["p8:read"],
+        "permissions": ["p8:read", "p8:predict"],
     },
 ]
 

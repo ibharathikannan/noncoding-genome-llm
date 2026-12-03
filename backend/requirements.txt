@@ -7,3 +7,12 @@ pydantic-settings==2.15.0
 email-validator==2.3.0
 PyJWT==2.14.0
 bcrypt==5.0.0
+
+# Inference. CPU-only torch on purpose: the classifier is ~4 MB and scoring a
+# 300 bp window is milliseconds, so a GPU would buy nothing and would tie the
+# web tier to a GPU SKU. Install from the CPU index (see the Dockerfile) or
+# this pulls the full CUDA build.
+torch==2.9.1
+numpy==2.3.4             # torch needs it, and so does the logo package
+huggingface-hub==0.36.0
+safetensors==0.6.2

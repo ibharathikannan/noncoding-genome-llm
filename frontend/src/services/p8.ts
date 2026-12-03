@@ -1,7 +1,9 @@
 import { api } from "@/lib/api";
 import type {
   LocalContextCeiling,
+  ModelStatus,
   PretrainedVsRandom,
+  PredictResponse,
   ReferenceResults,
   RunDetail,
   RunSummary,
@@ -28,4 +30,10 @@ export const p8Service = {
   reference: () => api<ReferenceResults>("/api/p8/reference"),
 
   ceiling: () => api<LocalContextCeiling>("/api/p8/ceiling"),
+
+  /** The inference model's loader state. Never blocks on the load itself. */
+  modelStatus: () => api<ModelStatus>("/api/model"),
+
+  predict: (sequence: string) =>
+    api<PredictResponse>("/api/predict", { method: "POST", body: { sequence } }),
 };

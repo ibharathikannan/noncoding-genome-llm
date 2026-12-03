@@ -27,6 +27,7 @@ PERMISSIONS: dict[str, str] = {
     "roles:update": "Edit roles and their permissions",
     "roles:delete": "Delete roles",
     "p8:read": "View pretraining runs, scaling decisions and reference results",
+    "p8:predict": "Run the promoter classifier on a sequence",
 }
 
 ALL_PERMISSIONS: list[str] = list(PERMISSIONS)

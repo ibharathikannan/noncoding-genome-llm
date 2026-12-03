@@ -66,11 +66,43 @@ frontend/
 | Reference results | `backend/app/p8/reference.py` (constants) |
 | Local-context ceiling | `backend/app/p8/reference.py`, plus the best run's own eval accuracy |
 | Pretrained vs random | any `*.json` with a `results` object in the run directory |
+| Promoter prediction | the classifier pulled from Hugging Face at start-up (`HF_REPO_ID`) |
 
 `reference.py` holds the same figures as `REFERENCE_RESULTS` in the training
-project's `src/logo/evaluate.py`. They are duplicated deliberately — the web
-backend must not import torch — so **if they change there, change them here in
-the same commit.**
+project's `src/logo/evaluate.py`. They are duplicated deliberately, so **if they
+change there, change them here in the same commit.**
+
+### The model the dashboard serves
+
+The prediction page scores sequences with a promoter classifier fine-tuned from
+this project's pretrained encoder. It follows the pattern the NeuroLens backend
+already uses in production: the weights live on Hugging Face, the backend
+downloads them once at start-up on a background thread, and the API answers
+immediately while that happens. No weights are baked into the image.
+
+The architecture is **not** copied into the backend. The Dockerfile copies
+`research/src/logo` into the image and the backend imports it, so the model
+that is served can never drift from the one that was trained. Locally the
+backend finds the same package through `MODEL_CODE_DIR`.
+
+`GET /api/model` reports the loader's state — `ready`, `loading`, `disabled` or
+`error` — and the prediction page shows it. Set `SKIP_MODEL_LOAD=true` to run
+the research pages with no model at all.
+
+### What the research numbers actually say
+
+The cross-validated comparison on chromosome 22 promoters (745 positives, 745
+background windows, 10 folds) gives **pretrained F1 0.8423 ± 0.0237** against
+**random-init 0.8326 ± 0.0212** — a gain of **+0.0097**, which is *smaller than
+the spread between folds*. The dashboard says so in those words rather than
+calling it a pass.
+
+That is worth stating plainly because an earlier run of the same comparison
+showed +0.102, and that number was an artifact: the random-init control
+collapsed to predicting one class in three of five folds because the learning
+rate was too low for training from scratch. Giving the control a fair budget
+removed almost all of the apparent benefit. If you re-run this, check the
+per-fold output of the baseline before believing any gain.
 
 ---
 

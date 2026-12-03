@@ -159,3 +159,38 @@ export interface PretrainedVsRandom {
   f1_gain: number | null;
   reference_promoter_f1: Record<string, Record<string, number>>;
 }
+
+// --- inference (backend: app/api/routers/predict.py) ------------------------
+
+export interface ModelStatus {
+  status: string;
+  source: string | null;
+  revision: string | null;
+  loaded_at: string | null;
+  error: string | null;
+  parameters: number | null;
+  kmer: number | null;
+  window_bp: number | null;
+  labels: string[];
+  task: string | null;
+  /** The classifier's own held-out metrics, shown beside every prediction. */
+  validation: Record<string, unknown> | null;
+  repo_id: string | null;
+}
+
+export interface WindowScore {
+  start: number;
+  end: number;
+  probability: number;
+}
+
+export interface PredictResponse {
+  probability: number;
+  prediction: string;
+  labels: string[];
+  windows: WindowScore[];
+  window_bp: number;
+  sequence_bp: number;
+  inference_seconds: number;
+  model: { source?: string | null; revision?: string | null; task?: string | null };
+}

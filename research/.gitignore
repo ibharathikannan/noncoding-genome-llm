@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+data/genome/*.gz
+data/genome/*.fa
+runs/
+*.log
+.pytest_cache/
+.exec/
+refs/_download/
+
+# Downloaded EPDnew annotation (18 MB) and anything built from it. Both are
+# reproducible: scripts/build_promoter_dataset.py fetches and rebuilds them.
+data/epdnew/
+data/promoters_*.csv
+build/

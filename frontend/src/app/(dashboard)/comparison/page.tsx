@@ -123,11 +123,50 @@ function Waiting({ run, data }: { run: string; data: PretrainedVsRandom }) {
   );
 }
 
+type Verdict = { kind: "clear" | "noise" | "none"; spread: number | null; hint: string };
+
+/** Compare the gain to how much the folds disagree with each other.
+ *
+ * The pooled standard deviation of the two arms' per-fold F1 is the crudest
+ * honest yardstick: a difference smaller than it has not been measured, it has
+ * been guessed at. This deliberately refuses to report a "pass" on a gain the
+ * data cannot support, because that is the number a reader will quote.
+ */
+function readVerdict(data: PretrainedVsRandom): Verdict {
+  const gain = data.f1_gain;
+  if (gain == null) return { kind: "none", spread: null, hint: "Needs both arms in the result file." };
+
+  const stds = ARMS.map((arm) => data.arms[arm.key]?.aggregate.f1?.std).filter(
+    (s): s is number => s != null,
+  );
+  const spread = stds.length ? Math.sqrt(stds.reduce((sum, s) => sum + s * s, 0) / stds.length) : null;
+
+  if (gain <= 0) {
+    return {
+      kind: "none",
+      spread,
+      hint: "Pretraining did not help on this run. Check the step count and that the checkpoint's k matches.",
+    };
+  }
+  if (spread != null && gain < spread) {
+    return {
+      kind: "noise",
+      spread,
+      hint: `Smaller than the ${spread.toFixed(4)} spread between folds — not distinguishable from no effect.`,
+    };
+  }
+  return { kind: "clear", spread, hint: "Larger than the spread between folds." };
+}
+
 function Results({ data }: { data: PretrainedVsRandom }) {
   const presentArms = ARMS.filter((arm) => data.arms[arm.key]);
   const metrics = METRICS.filter((metric) => presentArms.some((arm) => data.arms[arm.key]?.aggregate[metric.key]));
   const folds = presentArms.map((arm) => data.arms[arm.key]?.fold_count ?? 0).find((n) => n > 0);
-  const helped = data.f1_gain != null && data.f1_gain > 0;
+  // A positive gain is not automatically a result. The fold-to-fold spread is
+  // the yardstick: if the gain is smaller than the arms' pooled standard
+  // deviation, the two arms are not distinguishable at this fold count and the
+  // page must not call it a win.
+  const verdict = readVerdict(data);
 
   return (
     <div className="space-y-6">
@@ -135,14 +174,8 @@ function Results({ data }: { data: PretrainedVsRandom }) {
         <Stat
           label="F1 gain from pretraining"
           value={formatDelta(data.f1_gain, 4)}
-          tone={helped ? "brand" : "ink"}
-          hint={
-            data.f1_gain == null
-              ? "Needs both arms in the result file."
-              : helped
-                ? "Pretrained beats random init — the phase-3 exit test passes."
-                : "Pretraining did not help on this run. Check the step count and that the checkpoint's k matches."
-          }
+          tone={verdict.kind === "clear" ? "brand" : "ink"}
+          hint={verdict.hint}
         />
         {presentArms.map((arm) => (
           <Stat
@@ -168,11 +201,12 @@ function Results({ data }: { data: PretrainedVsRandom }) {
       </Card>
 
       {data.f1_gain != null && (
-        <Alert tone={helped ? "success" : "warning"}>
-          {helped ? (
+        <Alert tone={verdict.kind === "clear" ? "success" : "warning"}>
+          {verdict.kind === "clear" ? (
             <>
               Pretraining is worth <strong>{formatDelta(data.f1_gain, 4)}</strong> F1 over an identically shaped
-              randomly initialised model. For scale, Supplementary Table S7 reports{" "}
+              randomly initialised model, which is larger than the {formatMetric(verdict.spread, 4)} spread between
+              folds. For scale, Supplementary Table S7 reports{" "}
               {formatDelta(
                 (data.reference_promoter_f1["TATA+"]?.pretrain_2ep ?? 0) -
                   (data.reference_promoter_f1["TATA+"]?.random_init ?? 0),
@@ -180,6 +214,31 @@ function Results({ data }: { data: PretrainedVsRandom }) {
               )}{" "}
               at 2 epochs on TATA+ at full scale — a different task size and a vastly larger pretraining corpus, so
               this is orientation rather than a like-for-like comparison.
+            </>
+          ) : verdict.kind === "noise" ? (
+            <>
+              <strong>This is not a win, and the page will not call it one.</strong> Pretraining is ahead by{" "}
+              <strong>{formatDelta(data.f1_gain, 4)}</strong> F1, but the folds themselves vary by{" "}
+              {formatMetric(verdict.spread, 4)}. An effect smaller than its own measurement noise is not
+              distinguishable from no effect at this fold count, whichever way it points. Either arm could come out
+              ahead on a different split.
+              <br />
+              <br />
+              Worth knowing: the paper&apos;s own gains on its two larger label sets are{" "}
+              {formatDelta(
+                (data.reference_promoter_f1["TATA-"]?.pretrain_32ep ?? 0) -
+                  (data.reference_promoter_f1["TATA-"]?.random_init ?? 0),
+                3,
+              )}{" "}
+              and{" "}
+              {formatDelta(
+                (data.reference_promoter_f1["BOTH"]?.pretrain_32ep ?? 0) -
+                  (data.reference_promoter_f1["BOTH"]?.random_init ?? 0),
+                3,
+              )}{" "}
+              F1 — the same order as this. The large gain the paper reports is on TATA+, its smallest set. So a
+              small gain here is consistent with the published result rather than at odds with it; what this run has
+              not done is reach the label-scarce regime where the effect is supposed to appear.
             </>
           ) : (
             <>

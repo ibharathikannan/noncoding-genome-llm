@@ -80,6 +80,10 @@ be set:
 | `FIRST_ADMIN_EMAIL` / `FIRST_ADMIN_PASSWORD` | the bootstrap administrator |
 | `ALLOW_REGISTRATION` | `false` in production, unless self-signup is wanted |
 | `P8_RUNS_DIR` | `/app/runs` (see "Training runs" below) |
+| `HF_REPO_ID` | the Hugging Face repository holding the classifier |
+| `HF_REVISION` | a commit sha — pin it, so a redeploy cannot silently change the model |
+| `HF_TOKEN` | only for a private repository; set it from Key Vault, never on a command line |
+| `SKIP_MODEL_LOAD` | `true` to deploy the research pages without an inference model |
 
 ```powershell
 python -c "import secrets; print(secrets.token_urlsafe(48))"
@@ -108,7 +112,53 @@ The `--scope` is what keeps it from firing on every other image in the shared
 registry. Check it fired with `az acr webhook list-events --registry
 mlprojectdocker --name p8dashboardg13`.
 
-### 5. Training runs in the container
+### 5. The inference model
+
+The image contains **no model weights**. At start-up the backend downloads the
+classifier named by `HF_REPO_ID` into `HF_HOME` (`/app/.cache/huggingface`) and
+holds it in memory. The API answers immediately while that happens, so a slow
+or unreachable Hugging Face delays predictions, never start-up.
+
+Publish the model first — it is your account, your token, so this part is yours
+to run:
+
+```powershell
+python research/scripts/export_for_hf.py --run research/runs/chr22-3mer-long
+```
+
+```powershell
+huggingface-cli login
+```
+
+```powershell
+huggingface-cli upload <your-username>/logo-p8-chr22-3mer research/build/hf/chr22-3mer-long . --repo-type model
+```
+
+Then point the Web App at it, pinning the commit so a redeploy cannot quietly
+pick up a different model:
+
+```powershell
+az webapp config appsettings set --resource-group <your-resource-group> --name p8-dashboard-g13 --settings HF_REPO_ID=<your-username>/logo-p8-chr22-3mer HF_REVISION=<commit-sha>
+```
+
+Check it came up — `status` should be `ready` and `source` should name Hugging
+Face rather than a local file:
+
+```powershell
+curl https://p8-dashboard-g13.azurewebsites.net/api/model
+```
+
+**Sizing.** Inference is CPU-only and the model is about 4 MB, so a 300 bp
+window scores in roughly 10 ms. What it costs is memory: torch plus the loaded
+model needs around 600 MB of resident memory, so the Web App needs a plan with
+at least 1.75 GB (B1 is tight; B2 or P1v3 is comfortable). If the container is
+killed on start-up, that is almost always memory, not the model.
+
+To deploy without inference at all — the research pages only — set
+`SKIP_MODEL_LOAD=true`. `/api/model` then reports `disabled` and the prediction
+page says so rather than failing.
+
+### 6. Training runs in the container
 
 The image deliberately does **not** contain `runs/` — checkpoints are ~11 MB
 each and training artefacts have no business in a web image. `P8_RUNS_DIR`

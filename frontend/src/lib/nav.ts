@@ -1,5 +1,6 @@
 import {
   BookMarked,
+  Dna,
   FlaskConical,
   GitCompareArrows,
   LayoutDashboard,
@@ -12,7 +13,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-export type NavGroup = "Pretraining" | "Reference" | "Administration" | "Account";
+export type NavGroup = "Pretraining" | "Predict" | "Reference" | "Administration" | "Account";
 
 export interface NavItem {
   label: string;
@@ -25,13 +26,14 @@ export interface NavItem {
 }
 
 /** Sidebar section order. A section with no visible items is not rendered. */
-export const NAV_GROUPS: NavGroup[] = ["Pretraining", "Reference", "Administration", "Account"];
+export const NAV_GROUPS: NavGroup[] = ["Pretraining", "Predict", "Reference", "Administration", "Account"];
 
 // Add a line here when you add a module (and a permission in backend/app/core/permissions.py).
 export const NAV_ITEMS: NavItem[] = [
   { label: "Overview", href: "/", icon: LayoutDashboard, group: "Pretraining" },
   { label: "Runs", href: "/runs", icon: FlaskConical, group: "Pretraining", permission: "p8:read" },
   { label: "Scaling decisions", href: "/scaling", icon: SlidersHorizontal, group: "Pretraining", permission: "p8:read" },
+  { label: "Promoter prediction", href: "/predict", icon: Dna, group: "Predict", permission: "p8:read" },
   { label: "Reference results", href: "/reference", icon: BookMarked, group: "Reference", permission: "p8:read" },
   { label: "Local-context ceiling", href: "/ceiling", icon: Ruler, group: "Reference", permission: "p8:read" },
   { label: "Pretrained vs random", href: "/comparison", icon: GitCompareArrows, group: "Reference", permission: "p8:read" },

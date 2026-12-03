@@ -28,23 +28,36 @@ COPY --from=frontend-build /usr/local/bin/node /usr/local/bin/node
 
 WORKDIR /app
 COPY backend/requirements.txt backend/requirements.txt
+# torch comes from PyPI as the CUDA build, which is several gigabytes and
+# useless here: inference is CPU-only by design. The CPU index gives the same
+# version at a fraction of the size, so it is installed first and pip then
+# treats the requirement as already satisfied.
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/* \
+    && pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.1 \
     && pip install -r backend/requirements.txt
 
 COPY backend/app backend/app
 COPY backend/schema.sql backend/schema.sql
+# The model architecture, from the training project itself rather than a copy,
+# so the served model can never drift from the one that was trained. This is
+# the only part of research/ that enters the image (.dockerignore excludes the
+# rest: genome data, checkpoints and a venv with the CUDA torch in it).
+COPY research/src/logo logo
 ENV PYTHONPATH=/app:/app/backend
 # Training artefacts are NOT baked in: mount the run directory and point
 # P8_RUNS_DIR at the mount (see DEPLOY.md). Default keeps the app usable with
 # an empty-state runs list when nothing is mounted.
 ENV P8_RUNS_DIR=/app/runs
+# The classifier is pulled from Hugging Face at start-up into this cache, which
+# must be writable by appuser. No model weights are baked into the image.
+ENV HF_HOME=/app/.cache/huggingface
 COPY --from=frontend-build /frontend/public frontend/public
 COPY --from=frontend-build /frontend/.next/standalone frontend/
 COPY --from=frontend-build /frontend/.next/static frontend/.next/static
 COPY start.sh /app/start.sh
 RUN sed -i 's/\r$//' /app/start.sh && chmod +x /app/start.sh \
-    && mkdir -p /app/runs \
+    && mkdir -p /app/runs /app/.cache/huggingface \
     && useradd --create-home appuser && chown -R appuser /app
 USER appuser
 
