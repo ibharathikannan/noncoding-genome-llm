@@ -7,6 +7,7 @@ import { RequirePermission } from "@/components/RequirePermission";
 import { Alert, Button, Card, EmptyState, PageHeader, PageLoader, Select } from "@/components/ui";
 import { formatBasePairs, formatJsonValue, humanizeKey } from "@/lib/format";
 import { useFetch } from "@/lib/hooks";
+import { defaultRun } from "@/lib/runs";
 import type { ScalingBlock } from "@/lib/types";
 import { p8Service } from "@/services/p8";
 
@@ -61,7 +62,7 @@ function ScalingReport() {
   const params = useSearchParams();
   const runs = useFetch(["runs"], () => p8Service.runs());
   const [selected, setSelected] = useState<string | null>(null);
-  const run = selected ?? params.get("run") ?? runs.data?.[0]?.name ?? null;
+  const run = selected ?? params.get("run") ?? defaultRun(runs.data)?.name ?? null;
 
   const scaling = useFetch(run ? ["scaling", run] : null, () => p8Service.scaling(run!));
 

@@ -11,5 +11,9 @@
 .github
 .claude
 backend/tests
+# The training project: ~35 MB of genome data and checkpoints, plus a venv with
+# torch in it. The image copies only backend/app, frontend/public and the Next
+# build output, so none of this was in the image anyway.
+research/
 README.md
 DEPLOY.md

@@ -21,5 +21,7 @@ node_modules/
 next-env.d.ts
 *.tsbuildinfo
 
-# Training artefacts are read from P8_RUNS_DIR, never copied in here.
-runs/
+# Training artefacts. Anchored with a leading slash on purpose: an unanchored
+# runs/ also matches frontend/src/app/(dashboard)/runs/, which silently kept
+# the two run pages out of git. research/runs/ is excluded by research/.gitignore.
+/runs/

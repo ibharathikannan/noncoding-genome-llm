@@ -109,8 +109,9 @@ Copy-Item .env.example .env
 ```
 
 Then edit `backend/.env`: set `POSTGRES_PASSWORD`, generate a real
-`JWT_SECRET_KEY`, and point `P8_RUNS_DIR` at the training project's runs
-directory (the default is `C:\NUS-ISS\Projects\p8-logo-pytorch\runs`).
+`JWT_SECRET_KEY`, and leave `P8_RUNS_DIR` blank unless the training
+runs live somewhere other than `research/runs` in this repository, which is the
+default.
 
 ```powershell
 python -c "import secrets; print(secrets.token_urlsafe(48))"
@@ -164,7 +165,7 @@ The training runs are **not** baked into the image. Mount them read-only and
 point `P8_RUNS_DIR` at the mount:
 
 ```powershell
-docker run --rm -p 3000:3000 --env-file backend/.env -e POSTGRES_HOST=host.docker.internal -e P8_RUNS_DIR=/app/runs -v C:\NUS-ISS\Projects\p8-logo-pytorch\runs:/app/runs:ro p8-dashboard:local
+docker run --rm -p 3000:3000 --env-file backend/.env -e POSTGRES_HOST=host.docker.internal -e P8_RUNS_DIR=/app/runs -v ${PWD}\research\runs:/app/runs:ro p8-dashboard:local
 ```
 
 Without the mount the app still runs; the research pages show their empty state

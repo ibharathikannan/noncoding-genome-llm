@@ -33,6 +33,11 @@ class RunSummary(BaseModel):
     final_eval_mlm_accuracy: float | None = None
     final_train_loss: float | None = None
     final_eval_loss: float | None = None
+    training_items: int | None = None
+    # last_step x effective_batch_size / training_items: how many times the run
+    # has been over its corpus. Without it, a low MLM accuracy reads as
+    # undertraining when it may not be.
+    corpus_passes: float | None = None
     eval_checkpoints: int = 0
     has_checkpoint: bool = False
     has_comparison: bool = False

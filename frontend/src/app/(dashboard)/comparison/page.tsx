@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import { formatCount, formatDelta, formatJsonValue, formatMetric, humanizeKey } from "@/lib/format";
 import { useFetch } from "@/lib/hooks";
+import { defaultComparisonRun } from "@/lib/runs";
 import type { PretrainedVsRandom } from "@/lib/types";
 import { p8Service } from "@/services/p8";
 
@@ -42,7 +43,7 @@ function Comparison() {
   const params = useSearchParams();
   const runs = useFetch(["runs"], () => p8Service.runs());
   const [selected, setSelected] = useState<string | null>(null);
-  const run = selected ?? params.get("run") ?? runs.data?.[0]?.name ?? null;
+  const run = selected ?? params.get("run") ?? defaultComparisonRun(runs.data)?.name ?? null;
 
   const comparison = useFetch(run ? ["comparison", run] : null, () => p8Service.comparison(run!));
 

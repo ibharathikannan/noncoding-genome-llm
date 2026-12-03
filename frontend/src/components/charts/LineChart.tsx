@@ -61,15 +61,24 @@ export function LineChart({
 
   const xs = series.flatMap((s) => s.points.map((p) => p.x));
   const ys = series.flatMap((s) => s.points.map((p) => p.y).filter((y): y is number => y != null));
-  // A reference line must be inside the axis or it cannot be seen.
-  const allYs = [...ys, ...referenceLines.map((r) => r.y)];
 
-  if (xs.length === 0 || allYs.length === 0) {
+  if (xs.length === 0 || (ys.length === 0 && referenceLines.length === 0)) {
     return <p className="py-10 text-center text-sm text-muted">No data points yet.</p>;
   }
 
+  // A reference line should widen the axis to fit, but not so far that the data
+  // it is there to contextualise collapses into a flat line. One that would
+  // more than double the span is pinned to the top of the plot and labelled as
+  // off the axis instead — the honest rendering of "far above everything here".
+  const [dataMin, dataMax] = paddedExtent(ys.length ? ys : referenceLines.map((r) => r.y), {
+    zeroBased: yZeroBased,
+  });
+  const dataSpan = dataMax - dataMin || 1;
+  const inScale = referenceLines.filter((r) => r.y <= dataMax + dataSpan && r.y >= dataMin - dataSpan);
+  const offScale = referenceLines.filter((r) => !inScale.includes(r));
+
   const [xMin, xMax] = [Math.min(...xs), Math.max(...xs)];
-  const [yMin, yMax] = paddedExtent(allYs, { zeroBased: yZeroBased });
+  const [yMin, yMax] = paddedExtent([...ys, ...inScale.map((r) => r.y)], { zeroBased: yZeroBased });
 
   const plotW = WIDTH - PAD.left - PAD.right;
   const plotH = height - PAD.top - PAD.bottom;
@@ -147,7 +156,7 @@ export function LineChart({
         </text>
 
         {/* Reference annotations sit under the data, so a line never hides a point. */}
-        {referenceLines.map((ref) => (
+        {inScale.map((ref) => (
           <g key={ref.label}>
             <line
               x1={PAD.left}
@@ -160,6 +169,33 @@ export function LineChart({
             />
             <text x={WIDTH - PAD.right} y={sy(ref.y) - 6} textAnchor="end" fontSize="10.5" fill={REFERENCE_COLOR}>
               {ref.label}
+            </text>
+          </g>
+        ))}
+
+        {/* Too far above the data to plot without flattening it: pinned to the
+            top edge, with an upward tick and "above this axis" so nobody reads
+            the position as the value. */}
+        {offScale.map((ref, i) => (
+          <g key={ref.label}>
+            <line
+              x1={PAD.left}
+              x2={WIDTH - PAD.right}
+              y1={PAD.top + i * 14}
+              y2={PAD.top + i * 14}
+              stroke={REFERENCE_COLOR}
+              strokeWidth="2"
+              strokeDasharray="2 4"
+              opacity="0.65"
+            />
+            <text
+              x={WIDTH - PAD.right}
+              y={PAD.top + i * 14 - 5}
+              textAnchor="end"
+              fontSize="10.5"
+              fill={REFERENCE_COLOR}
+            >
+              ↑ {ref.label} — above this axis
             </text>
           </g>
         ))}

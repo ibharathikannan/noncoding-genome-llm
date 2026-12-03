@@ -9,9 +9,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 SAMPLE_SECRET_PREFIX = "dev-only-secret"
 
-# Where the PyTorch project writes its runs on the developer's machine. The
-# container overrides this with P8_RUNS_DIR pointing at a mounted volume.
-DEFAULT_RUNS_DIR = Path(r"C:\NUS-ISS\Projects\p8-logo-pytorch\runs")
+# Where the PyTorch training project writes its runs. It lives in this
+# repository at research/, so the default is derived from the repo root rather
+# than hard-coded -- it is correct wherever the repository is cloned. The
+# container overrides it with P8_RUNS_DIR pointing at a mounted volume.
+REPO_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_RUNS_DIR = REPO_ROOT / "research" / "runs"
 
 
 class Settings(BaseSettings):

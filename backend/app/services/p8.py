@@ -66,6 +66,18 @@ class P8Service:
         # written by an older script may have one but not the other.
         kmer = _as_int(config.get("kmer")) or _as_int(this_run.get("kmer"))
 
+        # How many times this run has been over its corpus. 9,000 steps at
+        # batch 48 over 104,658 items is 4.1 passes, not a short run -- the
+        # number that stops a low MLM accuracy being read as undertraining.
+        training_items = _as_int(this_run.get("training_items"))
+        batch = _as_int(this_run.get("effective_batch_size"))
+        step = _as_int(last.get("step"))
+        corpus_passes = (
+            round(step * batch / training_items, 2)
+            if training_items and batch and step
+            else None
+        )
+
         return RunSummary(
             name=name,
             kmer=kmer,
@@ -79,6 +91,8 @@ class P8Service:
             final_eval_mlm_accuracy=_as_float(last.get("eval_mlm_accuracy")),
             final_train_loss=_as_float(last.get("train_loss")),
             final_eval_loss=_as_float(last.get("eval_loss")),
+            training_items=training_items,
+            corpus_passes=corpus_passes,
             eval_checkpoints=len(history),
             has_checkpoint=self._store.checkpoint_info(name) is not None,
             has_comparison=self._store.comparison(name) is not None,

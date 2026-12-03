@@ -84,6 +84,8 @@ export interface RunSummary {
   final_eval_mlm_accuracy: number | null;
   final_train_loss: number | null;
   final_eval_loss: number | null;
+  training_items: number | null;
+  corpus_passes: number | null;
   eval_checkpoints: number;
   has_checkpoint: boolean;
   has_comparison: boolean;

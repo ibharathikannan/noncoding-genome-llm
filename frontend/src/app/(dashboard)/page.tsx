@@ -8,6 +8,7 @@ import { Alert, Badge, Card, ChartSkeleton, EmptyState, LinkButton, PageHeader, 
 import { useAuth } from "@/lib/auth";
 import { formatCount, formatDuration, formatMetric } from "@/lib/format";
 import { useFetch } from "@/lib/hooks";
+import { defaultRun } from "@/lib/runs";
 import type { RunSummary } from "@/lib/types";
 import { p8Service } from "@/services/p8";
 
@@ -17,7 +18,8 @@ export default function OverviewPage() {
   const allowed = can("p8:read");
 
   const runs = useFetch(allowed ? ["runs"] : null, () => p8Service.runs());
-  const latestName = runs.data?.[0]?.name;
+  // Not simply runs.data[0]: an empty run directory sorts newest of all.
+  const latestName = defaultRun(runs.data)?.name;
   const latest = useFetch(latestName ? ["run", latestName] : null, () => p8Service.run(latestName!));
   const ceiling = useFetch(allowed ? ["ceiling"] : null, () => p8Service.ceiling());
 
@@ -68,10 +70,11 @@ export default function OverviewPage() {
               note={
                 latest.data?.reference_mlm_accuracy != null ? (
                   <>
-                    The dashed rule is the published plateau of{" "}
+                    The violet marker is the published plateau of{" "}
                     <strong>{formatMetric(latest.data.reference_mlm_accuracy, 3)}</strong> at k={latest.data.kmer}{" "}
-                    (Supplementary Table S5), reached on 4×V100 over the full hg19 corpus. This run sees a fraction of
-                    that corpus for a fraction of the steps, so the gap is expected — the shape of the curve is what is
+                    (Supplementary Table S5), reached on 4×V100 over the full hg19 corpus. It sits far above anything
+                    this run reaches, so it is pinned to the top of the axis rather than plotted inside it — drawing it
+                    to scale would flatten the curve it is meant to give context to. The shape of that curve is what is
                     being read here, not its level.
                   </>
                 ) : undefined
