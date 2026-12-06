@@ -1,0 +1,28 @@
+{
+  "reference": {
+    "hardware": "4x Nvidia Tesla V100 SXM3 32GB",
+    "effective_batch_size": 2048,
+    "gpu_memory_MiB_per_gpu": 17016,
+    "hours_per_epoch": 11.4,
+    "mlm_accuracy_plateau": 0.894,
+    "corpus": "whole human genome (hg19)",
+    "source": "Supplementary Tables S1 and S5"
+  },
+  "this_run": {
+    "hardware": "NVIDIA GeForce RTX 5060 Laptop GPU",
+    "effective_batch_size": 48,
+    "max_steps": 9000,
+    "corpus": "hg19 chr22 only",
+    "corpus_windows": 33142,
+    "corpus_bp": 33142000,
+    "training_items": 99426,
+    "precision": "bf16",
+    "kmer": 3
+  },
+  "reasons": {
+    "batch_size": "A single 8 GB card cannot hold the reference batch of 2048.",
+    "corpus": "Single-chromosome (chr22) reduced-scale study; ~1.6% of the genome.",
+    "precision": "Mixed precision (bf16) halves activation memory.",
+    "steps": "A fixed step budget chosen to fit an overnight run, not an epoch count."
+  }
+}
