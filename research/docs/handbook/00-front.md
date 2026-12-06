@@ -6,7 +6,7 @@ running_head: P8 Handbook
 running_foot: LOGO in PyTorch — Project Handbook
 meta_project: P8 — Interpretation of the non-coding genome using deep learning and a large language model
 meta_institution: NUS Institute of Systems Science, MTech in Artificial Intelligence Systems
-meta_supervisors: A/Prof Chua Chin Heng Matthew, with Dr Nguyen Quoc Khanh Le
+meta_supervisors: A/Prof Chua Chin Heng Matthew (NUS), with A/Prof Nguyen Quoc Khanh Le (Taipei Medical University)
 meta_reference: Yang, M. et al. (2022), Nucleic Acids Research 50(14):e81, doi:10.1093/nar/gkac326
 meta_repository: p8-dashboard/research
 meta_generated: 4 December 2026

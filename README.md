@@ -4,7 +4,7 @@
 
 - **Stack:** PyTorch · FastAPI (Python) · Next.js · PostgreSQL · Hugging Face · one Docker container for Azure Container Registry + Web App
 - **Reference paper:** Yang et al. 2022, *Nucleic Acids Research* 50(14):e81, [doi:10.1093/nar/gkac326](https://doi.org/10.1093/nar/gkac326)
-- **Supervisors:** A/Prof Chua Chin Heng Matthew (Department of Biomedical Informatics, Yong Loo Lin School of Medicine, NUS) with Dr Nguyen Quoc Khanh Le
+- **Supervisors:** A/Prof Chua Chin Heng Matthew (Department of Biomedical Informatics, Yong Loo Lin School of Medicine, NUS) with A/Prof Nguyen Quoc Khanh Le (Taipei Medical University)
 
 > A modern PyTorch re-implementation at reduced scale was approved in writing on **2 December 2026**, subject to four conditions: architectural fidelity, documented scaling decisions, appropriate baselines, and a focus on *understanding the effects of architectural changes* rather than matching reported performance. Those four conditions shape this repository, and Section 6.6 reports against each of them.
 

@@ -7,7 +7,7 @@ ALBERT-style language model of the human genome — scaled to run on a single
 
 Built for the NUS practice module **P8: Interpretation of the non-coding genome
 using deep learning and a large language model**, supervised by A/Prof Chua Chin
-Heng Matthew with Dr Nguyen Quoc Khanh Le.
+Heng Matthew with A/Prof Nguyen Quoc Khanh Le (Taipei Medical University).
 
 > A modern PyTorch re-implementation at reduced scale was approved in writing on
 > 2 December 2026, subject to four conditions: architectural fidelity, documented
