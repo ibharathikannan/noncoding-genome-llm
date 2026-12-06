@@ -90,7 +90,7 @@ function RolesTable() {
                         )}
                         {can("roles:delete") && !r.is_system && (
                           <button
-                            className="rounded-lg p-2 text-muted hover:bg-red-50 hover:text-red-600"
+                            className="rounded-lg p-2 text-muted hover:bg-critical/10 hover:text-critical"
                             aria-label={`Delete ${r.name}`}
                             onClick={() => {
                               setDeleteError(null);

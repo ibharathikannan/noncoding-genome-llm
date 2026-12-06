@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, FlaskConical, Ruler, ShieldAlert, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, Clock, Database, FlaskConical, Gauge, Ruler, ShieldAlert, SlidersHorizontal, Waypoints } from "lucide-react";
 import { LineChart } from "@/components/charts/LineChart";
 import { ChartCard, LegendSwatch, REFERENCE_COLOR, SERIES_COLORS, dataTableClass } from "@/components/charts/shared";
 import { Alert, Badge, Card, ChartSkeleton, EmptyState, LinkButton, PageHeader, Stat } from "@/components/ui";
@@ -27,7 +27,7 @@ export default function OverviewPage() {
     <>
       <PageHeader
         title={`Welcome, ${user?.full_name.split(" ")[0] ?? "there"}`}
-        description="P8 — a PyTorch re-implementation of LOGO (Yang et al. 2022) at reduced scale on a single 8 GB RTX 5060. This dashboard reads the training project's own run files; nothing here is copied or retyped."
+        description="A PyTorch re-implementation of LOGO (Yang et al. 2022) at reduced scale, read live from the training project’s own run files."
       />
 
       {!allowed ? (
@@ -148,19 +148,19 @@ export default function OverviewPage() {
               icon={FlaskConical}
               href="/runs"
               title="Runs"
-              body="Every pretraining run on disk, with its k, steps, effective batch, wall-clock and final accuracy."
+              body="Every run on disk: k, steps, batch, wall-clock, final accuracy."
             />
             <NextCard
               icon={SlidersHorizontal}
               href="/scaling"
               title="Scaling decisions"
-              body="Reference against this run, each reduction with its reason. Printable for the supervisor's file."
+              body="Each reduction from the published setup, with its reason. Printable."
             />
             <NextCard
               icon={Ruler}
               href="/ceiling"
               title="Local-context ceiling"
-              body="What a count-based predictor reaches with no network at all, and why the paper's flat ~0.89 across k needs explaining."
+              body="What a count-based predictor reaches with no network at all."
             />
           </div>
         </div>
@@ -191,16 +191,27 @@ function ProjectState({
 
   return (
     <Card className="grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4">
-      <Stat label="Runs on disk" value={loading && !runs ? "—" : formatCount(runs?.length ?? 0)} />
+      <Stat
+        label="Runs on disk"
+        icon={Database}
+        value={loading && !runs ? "—" : formatCount(runs?.length ?? 0)}
+      />
       <Stat
         label="Best eval MLM accuracy"
+        icon={Gauge}
         value={formatMetric(best?.final_eval_mlm_accuracy)}
         tone="brand"
         hint={best ? `${best.name}, k=${best.kmer ?? "?"}` : undefined}
       />
-      <Stat label="Steps trained" value={formatCount(totalSteps)} hint="Across every run in this directory." />
+      <Stat
+        label="Steps trained"
+        icon={Waypoints}
+        value={formatCount(totalSteps)}
+        hint="Across every run in this directory."
+      />
       <Stat
         label="Total GPU wall-clock"
+        icon={Clock}
         value={formatDuration(totalTime)}
         hint={
           ceilingHeadline != null ? (
@@ -230,7 +241,7 @@ function NextCard({
       href={href}
       className="group rounded-xl border border-line bg-surface p-5 shadow-card transition-colors hover:border-brand-700 hover:bg-raised"
     >
-      <span className="flex size-10 items-center justify-center rounded-lg bg-brand-500/15 text-brand-300" aria-hidden>
+      <span className="flex size-10 items-center justify-center rounded-lg bg-brand-500/15 text-brand-700" aria-hidden>
         <Icon className="size-5" />
       </span>
       <h2 className="mt-4 flex items-center gap-1.5 text-sm font-semibold">

@@ -5,20 +5,28 @@ import { Dna, Loader2, TriangleAlert } from "lucide-react";
 import { RequirePermission } from "@/components/RequirePermission";
 import { GroupedBarChart } from "@/components/charts/BarChart";
 import { ChartCard, dataTableClass } from "@/components/charts/shared";
-import { Alert, Badge, Button, Card, PageHeader, Stat, Textarea } from "@/components/ui";
+import { Alert, Badge, Button, Card, Disclosure, PageHeader, Stat, Textarea } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { formatCount, formatMetric } from "@/lib/format";
 import { useFetch } from "@/lib/hooks";
 import type { PredictResponse } from "@/lib/types";
 import { p8Service } from "@/services/p8";
 
-/** A real chr22 promoter from the training set, so the page is usable immediately. */
-const EXAMPLE = `>example — a 300 bp window around a chromosome 22 transcription start site
-CTGCAGCCCAGGCTGGAGTGCAGTGGCGCGATCTCGGCTCACTGCAAGCTCCGCCTCCCG
-GGTTCACGCCATTCTCCTGCCTCAGCCTCCCGAGTAGCTGGGACTACAGGCGCCCGCCAC
-CACGCCCGGCTAATTTTTTGTATTTTTAGTAGAGACGGGGTTTCACCGTGTTAGCCAGGA
-TGGTCTCGATCTCCTGACCTCGTGATCCGCCCGCCTCGGCCTCCCAAAGTGCTGGGATTA
-CAGGCGTGAGCCACCGCGCCCGGCCTAATTTTTGTATTTTTAGTAGAGACGGGGTTTCAC`;
+/** A real chr22 promoter the model scores correctly, taken from its held-out
+ *  split rather than its training data.
+ *
+ *  Deliberately not the first promoter in the file: the model calls only 85% of
+ *  real held-out promoters correctly, so an arbitrary one has a fair chance of
+ *  being scored below the threshold, and a demo whose own example fails teaches
+ *  the reader nothing about the pipeline. The 85% is stated on the page so the
+ *  example is not mistaken for typical accuracy.
+ */
+const EXAMPLE = `>FAM118A_1 — EPDnew promoter, chr22, held out of this model's training split
+CGCGGGGCCGTTGGTTTCGGGACGGAACGTTCACGCGGCTGGGGCGGGCGCGCGGGGGAA
+GGGTTTGCGGCGGCGCCGCTGCCGGCTAACGCGGAGGGGCGCCTGGAGGCGGCGTGGCGT
+CCGCTCTGGCTCCGACTCCGGCTCTCGCTCTCGCTTCTAGCCCGCGTGCCTGCGCAGTCC
+CCTCCCCGAGAACCATCCCCTTGCCCCGCCCAGCGTCAGGGGTGCGCGGCCGCCGAGAGA
+CCCCGGAGGCGTAGCCGGCTGCGGAGGCGAAGAGGTGGCAGCGCGAGCTGGGACCAGCGT`;
 
 function PredictPanel() {
   const { can } = useAuth();
@@ -50,7 +58,7 @@ function PredictPanel() {
     <>
       <PageHeader
         title="Promoter prediction"
-        description="Score a DNA sequence with the chromosome 22 promoter classifier fine-tuned from this project's pretrained checkpoint. The model is loaded from Hugging Face when the backend starts."
+        description="Score a DNA sequence with the chr22 promoter classifier, served from Hugging Face."
       />
 
       <div className="space-y-6">
@@ -99,24 +107,36 @@ function PredictPanel() {
 
         <Card className="p-6">
           <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <TriangleAlert className="size-4 text-amber-400" aria-hidden />
+            <TriangleAlert className="size-4 text-warning" aria-hidden />
             What this model is, and what it is not
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            This classifier was fine-tuned on <strong>745 EPDnew promoters from chromosome 22</strong> against an
-            equal number of chr22 background windows, starting from an encoder pretrained on chr22 alone. On a
-            held-out split it reaches an F1 of{" "}
-            <strong className="text-ink">{formatMetric(Number(validation.f1), 3)}</strong> — useful for showing the
-            pipeline end to end, and nothing more. It is not a genomics tool, it has never been evaluated on a
-            standard benchmark, and a score from it is not evidence about any real sequence.
+          <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink">
+            Most of what looks like skill here is base composition:{" "}
+            <strong>logistic regression on GC content alone scores 0.80</strong> on this task, against the
+            model&apos;s {formatMetric(Number(validation.f1), 3)}. This is not a genomics tool, and a score from it
+            is not evidence about any real sequence.
           </p>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            The cross-validated comparison on the{" "}
-            <a href="/comparison" className="text-brand-300 hover:underline">
-              pretrained vs random page
-            </a>{" "}
-            is the measurement that matters; this page is the artefact that measurement describes.
-          </p>
+          <Disclosure summary="The full caveat">
+            <p>
+              The classifier was fine-tuned on <strong>745 EPDnew promoters from chromosome 22</strong> against an
+              equal number of chr22 background windows, starting from an encoder pretrained on chr22 alone. On its
+              held-out split it reaches an F1 of <strong>{formatMetric(Number(validation.f1), 3)}</strong> and calls{" "}
+              <strong>85%</strong> of real held-out promoters correctly — so expect roughly one in seven to come
+              back below the threshold.
+            </p>
+            <p>
+              Read that F1 as an upper bound rather than a measurement. It comes from a single split whose stopping
+              epoch was chosen on that same split, which flatters any model. It has never been evaluated on a
+              standard benchmark.
+            </p>
+            <p>
+              The cross-validated comparison on the{" "}
+              <a href="/comparison" className="text-brand-700 hover:underline">
+                pretrained vs random page
+              </a>{" "}
+              is the measurement that matters; this page is the artefact that measurement describes.
+            </p>
+          </Disclosure>
         </Card>
       </div>
     </>
@@ -165,16 +185,27 @@ function ModelCard({ status }: { status: ReturnType<typeof useModelStatus> }) {
         value={data?.parameters ? formatCount(data.parameters) : "—"}
         hint={data?.kmer ? `k=${data.kmer}, ${data.window_bp} bp window` : undefined}
       />
+      {/* A pinned HF_REVISION is a full 40-character sha, which overruns the
+          stat column and collides with the next tile. Show the short form git
+          itself would, and keep the whole sha on hover and for copying. */}
       <Stat
         label="Revision"
-        value={data?.revision ?? "—"}
+        value={
+          data?.revision ? (
+            <span title={data.revision} className="font-mono text-[0.8em]">
+              {data.revision.length > 12 ? data.revision.slice(0, 7) : data.revision}
+            </span>
+          ) : (
+            "—"
+          )
+        }
         hint={data?.repo_id ? `Hugging Face · ${data.repo_id}` : "no Hugging Face repository configured"}
       />
       <Stat
         label="Held-out F1"
         value={formatMetric(Number((data?.validation as Record<string, number> | null)?.f1))}
-        tone="brand"
-        hint="Single split, not cross-validated."
+        tone="ink"
+        hint="One split, and the stopping epoch was chosen on it — so this overstates. See the comparison page."
       />
       {(error || data?.error) && (
         <div className="sm:col-span-2 lg:col-span-4">

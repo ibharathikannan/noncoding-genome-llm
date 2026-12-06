@@ -119,7 +119,7 @@ function UsersTable() {
                         )}
                         {can("users:delete") && u.id !== me?.id && (
                           <button
-                            className="rounded-lg p-2 text-muted hover:bg-red-50 hover:text-red-600"
+                            className="rounded-lg p-2 text-muted hover:bg-critical/10 hover:text-critical"
                             aria-label={`Delete ${u.full_name}`}
                             onClick={() => {
                               setDeleteError(null);

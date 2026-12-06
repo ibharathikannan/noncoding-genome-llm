@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ChevronRight, FlaskConical } from "lucide-react";
 import { RequirePermission } from "@/components/RequirePermission";
-import { Alert, Badge, Card, EmptyState, PageHeader, Table, TableSkeleton, Td, Th } from "@/components/ui";
+import { Alert, Badge, Card, Disclosure, EmptyState, PageHeader, Table, TableSkeleton, Td, Th } from "@/components/ui";
 import { formatCount, formatDuration, formatMetric } from "@/lib/format";
 import { useFetch } from "@/lib/hooks";
 import { isEmptyRun } from "@/lib/runs";
@@ -16,7 +16,7 @@ function RunsTable() {
     <>
       <PageHeader
         title="Pretraining runs"
-        description="Every run directory the backend can see, newest first. Each row is read from that run's own model_config.json, scaling_decisions.json and history.json."
+        description="Every run directory the backend can see, newest first."
       />
 
       <Card>
@@ -54,7 +54,7 @@ function RunsTable() {
                     <Td>
                       <Link
                         href={`/runs/${encodeURIComponent(run.name)}`}
-                        className="font-medium text-ink hover:text-brand-300"
+                        className="font-medium text-ink hover:text-brand-700"
                       >
                         {run.name}
                       </Link>
@@ -108,14 +108,18 @@ function RunsTable() {
           ))}
       </Card>
 
-      <p className="mt-4 text-xs leading-relaxed text-muted">
-        &ldquo;Final eval acc.&rdquo; is the last held-out masked-language-model accuracy in the run&apos;s history.
-        The paper figure beside it is the plateau at the same k from Supplementary Table S5, measured on 4×V100 over
-        the full hg19 corpus — a different scale, shown for orientation rather than as a target.{" "}
-        <strong className="font-medium text-ink">Corpus passes</strong> is steps × effective batch ÷ training items:
-        read it before the accuracy column, because a run that has been over its corpus several times is not
-        undertrained, however far below the reference figure it sits.
-      </p>
+      <Disclosure summary="How to read these columns" className="mt-4">
+        <p>
+          <strong>Final eval acc.</strong> is the last held-out masked-language-model accuracy in the run&apos;s
+          history. The paper figure beside it is the plateau at the same k from Supplementary Table S5, measured on
+          4×V100 over the full hg19 corpus — a different scale, shown for orientation rather than as a target.
+        </p>
+        <p>
+          <strong>Corpus passes</strong> is steps × effective batch ÷ training items. Read it before the accuracy
+          column: a run that has been over its corpus several times is not undertrained, however far below the
+          reference figure it sits.
+        </p>
+      </Disclosure>
     </>
   );
 }

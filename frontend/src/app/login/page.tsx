@@ -8,6 +8,7 @@ import { Logo } from "@/components/Logo";
 import { Alert, Button, Field, Input, PasswordInput } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { authService } from "@/services/auth";
 
 // Only same-site relative paths — never redirect to an attacker-supplied URL.
 function safeNext(next: string | null): string {
@@ -16,6 +17,15 @@ function safeNext(next: string | null): string {
 
 function LoginForm() {
   const { user, loading, login } = useAuth();
+  // Self-registration can be off in production, which makes the link below a
+  // dead end -- the API answers 403. Ask before offering it.
+  const [canRegister, setCanRegister] = useState(true);
+  useEffect(() => {
+    authService
+      .meta()
+      .then((m) => setCanRegister(m.allow_registration))
+      .catch(() => setCanRegister(false));
+  }, []);
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
@@ -47,7 +57,7 @@ function LoginForm() {
     <div className="w-full max-w-sm">
       <Logo className="mb-8 text-ink lg:hidden" />
       <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">Sign in</h1>
-      <p className="mt-2 mb-8 text-sm text-muted">Sign in to the P8 research dashboard.</p>
+      <p className="mt-2 mb-8 text-sm text-muted">Sign in to the research dashboard.</p>
 
       <form onSubmit={onSubmit} className="space-y-4">
         {params.get("reason") === "expired" && !error && <Alert tone="info">Your session has ended. Please sign in again.</Alert>}
@@ -69,12 +79,14 @@ function LoginForm() {
         </Button>
       </form>
 
-      <p className="mt-6 text-sm text-muted">
-        No account yet?{" "}
-        <Link href="/register" className="font-medium text-brand-300 hover:underline">
-          Create an account
-        </Link>
-      </p>
+      {canRegister && (
+        <p className="mt-6 text-sm text-muted">
+          No account yet?{" "}
+          <Link href="/register" className="font-medium text-brand-700 hover:underline">
+            Create an account
+          </Link>
+        </p>
+      )}
           </div>
   );
 }

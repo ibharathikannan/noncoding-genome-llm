@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Alert, Button } from "@/components/ui";
 
 export function ConfirmDialog({
@@ -26,8 +27,17 @@ export function ConfirmDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [onCancel]);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/75 p-4 backdrop-blur-sm" onClick={onCancel}>
+  // The page wrapper animates with a transform, which makes it the containing
+  // block for position: fixed. Portal to <body> so the scrim covers the whole
+  // viewport -- sidebar and header included -- rather than the content column.
+  //
+  // No mounted-flag dance: a confirm dialog is only ever rendered after a
+  // click, so it never exists during server rendering or hydration, and the
+  // guard below is just for the type of `document`.
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-sidebar/40 p-4 backdrop-blur-sm" onClick={onCancel}>
       <div
         role="dialog"
         aria-modal="true"
@@ -49,6 +59,7 @@ export function ConfirmDialog({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

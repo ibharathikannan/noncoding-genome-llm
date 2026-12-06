@@ -3,7 +3,8 @@
 import { GroupedBarChart } from "@/components/charts/BarChart";
 import { ChartCard, LegendSwatch, SERIES_COLORS, dataTableClass } from "@/components/charts/shared";
 import { RequirePermission } from "@/components/RequirePermission";
-import { Alert, Badge, Card, DefinitionList, PageHeader, PageLoader, Stat } from "@/components/ui";
+import { Alert, Badge, Card, DefinitionList, Disclosure, PageHeader, PageLoader, Stat, Takeaway } from "@/components/ui";
+import { ArrowUpRight, Layers, Ruler, Target } from "lucide-react";
 import { formatCount, formatMetric } from "@/lib/format";
 import { useFetch } from "@/lib/hooks";
 import { p8Service } from "@/services/p8";
@@ -71,24 +72,20 @@ function Ceiling() {
       <PageHeader
         eyebrow="Open discrepancy"
         title="Local-context ceiling"
-        description={
-          <>
-            How much of a masked k-mer is predictable from its two neighbours alone, with no neural network involved.
-            Measured on real chr22 by the training project&apos;s{" "}
-            <code className="text-xs">{data.source_script}</code>.
-          </>
-        }
+        description="How much of a masked k-mer its two neighbours give away, with no neural network involved."
       />
 
       <div className="space-y-6">
         <Card className="grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4">
           <Stat
             label="Local-context ceiling"
+            icon={Ruler}
             value={formatMetric(primary.non_overlapping, 3)}
             hint={`k=${primary.kmer}, non-overlapping tokenisation`}
           />
           <Stat
             label="This model's eval accuracy"
+            icon={Target}
             value={formatMetric(observed, 3)}
             tone="brand"
             hint={
@@ -102,6 +99,7 @@ function Ceiling() {
           />
           <Stat
             label="Above the ceiling by"
+            icon={ArrowUpRight}
             value={`${aboveCeiling >= 0 ? "+" : "−"}${Math.abs(aboveCeiling).toFixed(3)}`}
             tone={aboveCeiling > 0 ? "brand" : "ink"}
             hint={
@@ -112,34 +110,44 @@ function Ceiling() {
           />
           <Stat
             label="Overlapping tokenisation"
+            icon={Layers}
             value={formatMetric(primary.overlapping, 3)}
             tone="reference"
             hint="Adjacent tokens share k−1 bases, so they contain the answer."
           />
         </Card>
 
-        <Card className="border-brand-700/50 p-6">
-          <h2 className="text-sm font-semibold text-brand-300">What this establishes</h2>
-          <p className="mt-2 max-w-4xl leading-relaxed">
-            With the non-overlapping k-mer tokenisation that Supplementary Text S1&apos;s worked example describes, a
-            count-based predictor that sees both neighbouring k-mers tops out at{" "}
-            <strong>{formatMetric(primary.non_overlapping, 3)}</strong> at k={primary.kmer} on real chr22. This
-            project&apos;s trained model reaches <strong>{formatMetric(observed, 3)}</strong> on held-out data, which is{" "}
-            <em>above</em> that ceiling — so it is using more of the window than its immediate neighbours. That is the
-            point of the measurement: it is a floor to beat, and the model beats it.
-          </p>
-          <p className="mt-3 max-w-4xl leading-relaxed">
-            The same measurement under an overlapping, stride-1 tokenisation reaches{" "}
-            <strong>{formatMetric(primary.overlapping, 3)}</strong>, because adjacent tokens share k−1 bases and simply
-            contain the answer. Against that, the paper&apos;s reported plateau of{" "}
-            <strong>{formatMetric(primary.reference_plateau, 3)}</strong> — and its near-independence from k, where a
-            6-mer has {formatCount(4 ** 6)} possibilities against a 3-mer&apos;s {formatCount(4 ** 3)} — is an open
-            discrepancy that needs an explanation.{" "}
-            <strong>It is not evidence that the published numbers are wrong.</strong> The tokenisation scheme, the
-            handling of N-runs and the evaluation set are all plausible accounts, and the paper does not specify them
-            in enough detail to settle it from the text alone.
-          </p>
-        </Card>
+        <Takeaway label="What this establishes">
+          A count-based predictor that sees both neighbouring k-mers tops out at{" "}
+          <strong>{formatMetric(primary.non_overlapping, 3)}</strong>. This project&apos;s model reaches{" "}
+          <strong>{formatMetric(observed, 3)}</strong> on held-out data — above that floor, so it is reading more of
+          the window than its immediate neighbours.
+        </Takeaway>
+
+        <Takeaway
+          tone="warning"
+          label="The open discrepancy"
+          details={
+            <>
+              <p>
+                Under an overlapping, stride-1 tokenisation the same count-based measurement reaches{" "}
+                <strong>{formatMetric(primary.overlapping, 3)}</strong>, because adjacent tokens share k−1 bases and
+                simply contain the answer. That is one account of a high, k-insensitive accuracy, and it needs no
+                model at all.
+              </p>
+              <p>
+                <strong>This is not evidence that the published numbers are wrong.</strong> The tokenisation scheme,
+                the handling of N-runs and the composition of the evaluation set are all plausible explanations, and
+                the paper does not specify them in enough detail to settle it from the text alone. Ruling them in or
+                out is work for the next phase.
+              </p>
+            </>
+          }
+        >
+          The paper&apos;s plateau of <strong>{formatMetric(primary.reference_plateau, 3)}</strong> barely moves with
+          k, even though a 6-mer has {formatCount(4 ** 6)} possibilities against a 3-mer&apos;s {formatCount(4 ** 3)}.
+          That needs an explanation.
+        </Takeaway>
 
         <ChartCard
           title="Masked k-mer accuracy, four ways"
@@ -192,10 +200,7 @@ function Ceiling() {
         <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
           <Card className="p-6">
             <h2 className="text-sm font-semibold">Candidate explanations</h2>
-            <p className="mt-1 text-sm text-muted">
-              Any of these would account for a high, k-insensitive MLM accuracy without the model having learned
-              long-range structure. Ruling them in or out is work for the next phase.
-            </p>
+            <p className="mt-1 text-sm text-muted">Each would raise accuracy without any long-range structure learned.</p>
             <ul className="mt-4 space-y-4">
               {EXPLANATIONS.map((item) => (
                 <li key={item.title} className="border-l-2 border-line pl-4">
@@ -228,10 +233,12 @@ function Ceiling() {
                 ]}
               />
             </div>
-            <p className="mt-4 text-xs leading-relaxed text-muted">
-              A singleton context — one seen exactly once — would make the estimate unreliable, because the
-              &ldquo;prediction&rdquo; is just that single observation. There are none here.
-            </p>
+            <Disclosure summary="Why singleton contexts matter">
+              <p>
+                A context seen exactly once makes the estimate unreliable, because the &ldquo;prediction&rdquo; is
+                just that single observation. There are none here.
+              </p>
+            </Disclosure>
           </Card>
         </div>
       </div>

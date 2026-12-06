@@ -21,3 +21,14 @@ research/
 !research/src/logo
 README.md
 DEPLOY.md
+
+# ...and the run metadata the dashboard renders. JSON only, about 0.6 MB; the
+# checkpoints and genome data beside it stay excluded by the research/ rule
+# above. Without this the research pages show their empty state on a platform
+# with no volume to mount (P8_RUNS_DIR still overrides it where there is one).
+!research/runs
+!research/runs/*
+research/runs/**/*.pt
+research/runs/**/*.log
+research/runs/**/*.md
+research/runs/**/*.bak

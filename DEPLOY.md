@@ -1,27 +1,98 @@
-# Deploying p8-dashboard
+# Deploying
 
-The pipeline is the same one StockSense uses, so the path is already proven:
-push to `main` → GitHub Actions builds the image and pushes it to Azure
-Container Registry → an ACR webhook restarts the Azure Web App on the new image.
+**This is deployed and live:** <https://noncoding-genome-llm.azurewebsites.net>
+
+| | |
+|---|---|
+| Image | `mlprojectdocker.azurecr.io/noncoding-genome-llm:latest` |
+| Web App | `noncoding-genome-llm`, resource group `mlprojectdocker`, Japan East |
+| Subscription | `cc18b80c-7501-43cf-ab29-446b965b1dfa` ("Azure for Students") |
+| App Service Plan | `ASP-bharathikannanapigroup-9cca` (B1), **shared with `neurolens-xai`** |
+| Database | Neon Postgres, database `p8dashboard` on the project StockSense also uses |
+| Model | not loaded -- `SKIP_MODEL_LOAD=true` until the classifier is on Hugging Face |
 
 ```
-push to main ──▶ GitHub Actions ──▶ mlprojectdocker.azurecr.io/p8-dashboard:latest
-                                             │
-                                      ACR webhook (one-time setup)
-                                             ▼
-                                    Azure Web App restarts
+docker build ──▶ docker push ──▶ mlprojectdocker.azurecr.io/noncoding-genome-llm:latest
+                                          │
+                                   az webapp restart
+                                          ▼
+                                 Azure Web App pulls :latest
 ```
 
-**Nothing in this repository has been applied to Azure.** The workflow file is
-written and committed; the one-time Azure and GitHub setup below is yours to
-run. No image has been built or pushed from here, and no Azure resource or
-webhook was created.
+## Three things to know about this deployment
+
+**There is no ACR webhook.** The registry is on the Basic SKU, which allows two
+webhooks, and `neurolensxai` and `stocksenseg13` already hold both. Deployment
+is therefore an explicit `az webapp restart` after a push, not automatic.
+`DOCKER_ENABLE_CI=true` is already set, so if a slot is freed or the registry
+moves to Standard, the webhook in step 4 is the only thing left to add.
+
+**The App Service Plan is shared with NeuroLens.** B1 is one core and 1.75 GB
+of RAM for both container apps. That is fine while this app runs with
+`SKIP_MODEL_LOAD=true`; once the promoter classifier is loading as well, watch
+for restarts under memory pressure and move this app to its own B1 if they
+appear.
+
+**The database is shared at the server level, not the schema level.** StockSense
+uses `neondb` on the same Neon project and has its own `users`, `roles` and
+`profiles` tables. This app uses a separate database, `p8dashboard`, created
+for it. Do not point `POSTGRES_DB` at `neondb` -- the three table names collide
+and `schema.sql` is applied at every startup.
+
+## Deploying a change
+
+```powershell
+az acr login --name mlprojectdocker
+```
+
+```powershell
+docker build -t mlprojectdocker.azurecr.io/noncoding-genome-llm:latest .
+```
+
+```powershell
+docker push mlprojectdocker.azurecr.io/noncoding-genome-llm:latest
+```
+
+```powershell
+az webapp restart -g mlprojectdocker -n noncoding-genome-llm --subscription cc18b80c-7501-43cf-ab29-446b965b1dfa
+```
+
+The first start after a push takes a minute or two: the platform pulls a 1.8 GB
+image before the container runs.
+
+## Turning the model on
+
+Once the classifier is published to Hugging Face, no rebuild is needed:
+
+```powershell
+az webapp config appsettings set -g mlprojectdocker -n noncoding-genome-llm --subscription cc18b80c-7501-43cf-ab29-446b965b1dfa --settings SKIP_MODEL_LOAD=false
+```
+
+```powershell
+az webapp restart -g mlprojectdocker -n noncoding-genome-llm --subscription cc18b80c-7501-43cf-ab29-446b965b1dfa
+```
+
+`GET /api/model` reports `loading`, then `ready`.
+
+## Adding an account for a reviewer
+
+`ALLOW_REGISTRATION=false` in production, so the sign-in page offers no sign-up
+link and `POST /api/auth/register` answers 403. Create reviewer accounts from
+**Administration -> Users -> New user**, with the `researcher` role: the
+research pages, and nothing administrative.
 
 ---
 
-## One-time setup
+## The original one-time setup, for reference
 
-### 1. The two GitHub secrets
+The steps below were used to create what is described above, and are kept so the
+deployment can be rebuilt from nothing or repeated for another environment.
+
+---
+
+### One-time setup
+
+#### 1. The two GitHub secrets
 
 The workflow authenticates to ACR with `ACR_USERNAME` and `ACR_PASSWORD` and
 nothing else. Get them from the registry's admin user:
@@ -36,7 +107,7 @@ New repository secret), named exactly `ACR_USERNAME` and `ACR_PASSWORD`.
 > Never put these in a file in the repository, in `.env`, or in the image. The
 > workflow is the only thing that reads them.
 
-### 2. The Web App
+#### 2. The Web App
 
 Create a Web App for Containers pointing at the image. Pick your own app name;
 `p8-dashboard-g13` is used below.
@@ -63,7 +134,7 @@ az webapp config set --resource-group <your-resource-group> --name p8-dashboard-
 az role assignment create --assignee $(az webapp identity assign --resource-group <your-resource-group> --name p8-dashboard-g13 --query principalId -o tsv) --role AcrPull --scope $(az acr show --name mlprojectdocker --query id -o tsv)
 ```
 
-### 3. Application settings
+#### 3. Application settings
 
 Every value in `backend/.env.example` is an app setting here. The ones that must
 be set:
@@ -100,7 +171,7 @@ The schema is created on first startup, so there is no migration step. If you
 would rather create it ahead of time, run `backend/schema.sql` against the
 database yourself.
 
-### 4. The ACR webhook (continuous deployment)
+#### 4. The ACR webhook (continuous deployment)
 
 This is what makes a push to `main` reach the running site. Create it once:
 
@@ -112,7 +183,7 @@ The `--scope` is what keeps it from firing on every other image in the shared
 registry. Check it fired with `az acr webhook list-events --registry
 mlprojectdocker --name p8dashboardg13`.
 
-### 5. The inference model
+#### 5. The inference model
 
 The image contains **no model weights**. At start-up the backend downloads the
 classifier named by `HF_REPO_ID` into `HF_HOME` (`/app/.cache/huggingface`) and
@@ -127,18 +198,18 @@ python research/scripts/export_for_hf.py --run research/runs/chr22-3mer-long
 ```
 
 ```powershell
-huggingface-cli login
+hf auth login
 ```
 
 ```powershell
-huggingface-cli upload <your-username>/logo-p8-chr22-3mer research/build/hf/chr22-3mer-long . --repo-type model
+hf upload Bharathikannan/logo research/build/hf/chr22-3mer-long . --repo-type model
 ```
 
 Then point the Web App at it, pinning the commit so a redeploy cannot quietly
 pick up a different model:
 
 ```powershell
-az webapp config appsettings set --resource-group <your-resource-group> --name p8-dashboard-g13 --settings HF_REPO_ID=<your-username>/logo-p8-chr22-3mer HF_REVISION=<commit-sha>
+az webapp config appsettings set --resource-group <your-resource-group> --name p8-dashboard-g13 --settings HF_REPO_ID=Bharathikannan/logo SKIP_MODEL_LOAD=false HF_REVISION=<commit-sha>
 ```
 
 Check it came up — `status` should be `ready` and `source` should name Hugging
@@ -158,7 +229,7 @@ To deploy without inference at all — the research pages only — set
 `SKIP_MODEL_LOAD=true`. `/api/model` then reports `disabled` and the prediction
 page says so rather than failing.
 
-### 6. Training runs in the container
+#### 6. Training runs in the container
 
 The image deliberately does **not** contain `runs/` — checkpoints are ~11 MB
 each and training artefacts have no business in a web image. `P8_RUNS_DIR`
@@ -181,7 +252,7 @@ entirely and run the container as in the README, with a bind mount.
 
 ---
 
-## Deploying
+### Deploying
 
 After the setup above, deployment is a push:
 
@@ -217,7 +288,7 @@ docker push mlprojectdocker.azurecr.io/p8-dashboard:latest
 
 ---
 
-## Checking a deployment
+### Checking a deployment
 
 ```powershell
 curl https://p8-dashboard-g13.azurewebsites.net/api/health
@@ -240,7 +311,7 @@ Other things worth checking on a first deployment:
 
 ---
 
-## Rollback
+### Rollback
 
 Images are tagged `latest` only, so roll back by digest:
 

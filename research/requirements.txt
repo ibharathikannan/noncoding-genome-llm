@@ -1,0 +1,9 @@
+torch>=2.6
+numpy>=1.26
+pytest>=8.0
+# scripts/run_baseline_suite.py: the composition-only control arm
+scikit-learn>=1.4
+
+# notebooks/LOGO_P8.ipynb only (Colab already has these)
+matplotlib>=3.8
+nbformat>=5.10

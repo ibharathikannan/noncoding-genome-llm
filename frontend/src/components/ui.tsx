@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { CircleAlert, CircleCheck, Eye, EyeOff, Info, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronRight, CircleAlert, CircleCheck, Eye, EyeOff, Info, Loader2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { beginActivity, endActivity } from "@/lib/activity";
 
@@ -18,9 +18,9 @@ const buttonBase =
   "disabled:cursor-not-allowed disabled:opacity-50";
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "bg-brand-500 text-canvas font-semibold shadow-sm hover:bg-brand-400 active:bg-brand-600",
-  secondary: "border border-line bg-raised text-ink shadow-card hover:border-brand-700 hover:bg-sidebar-active",
-  danger: "bg-critical text-canvas font-semibold shadow-sm hover:brightness-110",
+  primary: "bg-brand-600 text-canvas font-semibold shadow-sm hover:bg-brand-700 active:bg-brand-700",
+  secondary: "border border-line bg-surface text-ink shadow-card hover:border-brand-600 hover:bg-canvas",
+  danger: "bg-critical text-canvas font-semibold shadow-sm hover:brightness-90",
   ghost: "text-muted hover:bg-raised hover:text-ink",
 };
 
@@ -87,7 +87,7 @@ export function PasswordInput(props: Omit<React.InputHTMLAttributes<HTMLInputEle
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? "Hide password" : "Show password"}
         aria-pressed={visible}
-        className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-colors hover:bg-sidebar-active hover:text-ink"
+        className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-colors hover:bg-raised hover:text-ink"
       >
         {visible ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
       </button>
@@ -130,7 +130,7 @@ export function Card({ className = "", children }: { className?: string; childre
 type BadgeTone = "neutral" | "brand" | "green" | "amber" | "red" | "violet";
 const badgeTones: Record<BadgeTone, string> = {
   neutral: "bg-raised text-muted ring-line",
-  brand: "bg-brand-500/15 text-brand-300 ring-brand-500/30",
+  brand: "bg-brand-500/15 text-brand-700 ring-brand-500/30",
   green: "bg-good/15 text-good ring-good/30",
   amber: "bg-warning/15 text-warning ring-warning/30",
   red: "bg-critical/15 text-critical ring-critical/30",
@@ -157,7 +157,7 @@ export function Alert({
   const tones = {
     error: { box: "border-critical/30 bg-critical/10 text-ink", icon: "text-critical", Icon: CircleAlert },
     success: { box: "border-good/30 bg-good/10 text-ink", icon: "text-good", Icon: CircleCheck },
-    info: { box: "border-brand-500/30 bg-brand-500/10 text-ink", icon: "text-brand-300", Icon: Info },
+    info: { box: "border-brand-500/30 bg-brand-500/10 text-ink", icon: "text-brand-700", Icon: Info },
     warning: { box: "border-warning/30 bg-warning/10 text-ink", icon: "text-warning", Icon: CircleAlert },
   }[tone];
   return (
@@ -260,7 +260,7 @@ export function PageHeader({
     <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
         {eyebrow && (
-          <p className="mb-1.5 text-[11px] font-semibold tracking-wider text-brand-300 uppercase">{eyebrow}</p>
+          <p className="mb-1.5 text-[11px] font-semibold tracking-wider text-brand-700 uppercase">{eyebrow}</p>
         )}
         <h1 className="text-[1.65rem] leading-tight font-semibold tracking-tight text-ink">{title}</h1>
         {description && <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted">{description}</p>}
@@ -307,7 +307,7 @@ export function Td({
 }
 
 const AVATAR_TONES = [
-  "bg-brand-500/20 text-brand-200",
+  "bg-brand-500/15 text-brand-700",
   "bg-series-3/20 text-series-3",
   "bg-warning/20 text-warning",
   "bg-reference/20 text-reference",
@@ -358,17 +358,31 @@ export function Stat({
   unit,
   hint,
   tone = "ink",
+  icon: Icon,
 }: {
   label: string;
   value: React.ReactNode;
   unit?: string;
   hint?: React.ReactNode;
   tone?: "ink" | "brand" | "reference";
+  /** Optional glyph for the measure, so a row of stats is scannable by shape. */
+  icon?: LucideIcon;
 }) {
-  const valueTone = { ink: "text-ink", brand: "text-brand-300", reference: "text-reference" }[tone];
+  const valueTone = { ink: "text-ink", brand: "text-brand-700", reference: "text-reference" }[tone];
+  const iconTone = { ink: "text-muted", brand: "text-brand-700", reference: "text-reference" }[tone];
   return (
     <div className="print-break-inside-avoid">
-      <p className="text-[11px] font-semibold tracking-wider text-muted uppercase">{label}</p>
+      <p className="flex items-center gap-2 text-[11px] font-semibold tracking-wider text-muted uppercase">
+        {Icon && (
+          <span
+            className={`flex size-6 shrink-0 items-center justify-center rounded-md bg-raised ring-1 ring-line ring-inset ${iconTone} print-hide`}
+            aria-hidden
+          >
+            <Icon className="size-3.5" />
+          </span>
+        )}
+        {label}
+      </p>
       <p className={`mt-1.5 text-2xl leading-none font-semibold tabular-nums ${valueTone}`}>
         {value}
         {unit && <span className="ml-1 text-sm font-normal text-muted">{unit}</span>}
@@ -395,5 +409,92 @@ export function DefinitionList({
         </div>
       ))}
     </dl>
+  );
+}
+
+/**
+ * A short verdict in display type, with the argument behind it folded away.
+ *
+ * Every research page here has a real conclusion and several paragraphs
+ * defending it. Printed straight onto the page, the defence buries the
+ * conclusion; deleted, the page stops being honest. So the conclusion is the
+ * visible element and the reasoning is one click behind `<Disclosure>` --
+ * which opens itself for print, because the filed PDF has to carry the whole
+ * argument.
+ */
+export function Takeaway({
+  tone = "brand",
+  label,
+  children,
+  details,
+}: {
+  tone?: "brand" | "warning" | "good";
+  /** Small uppercase kicker, e.g. "What this establishes". */
+  label: string;
+  /** The verdict: one or two sentences, no more. */
+  children: React.ReactNode;
+  /** The argument. Collapsed on screen, open on paper. */
+  details?: React.ReactNode;
+}) {
+  const tones = {
+    brand: { edge: "border-l-brand-600", kicker: "text-brand-700" },
+    warning: { edge: "border-l-warning", kicker: "text-warning" },
+    good: { edge: "border-l-good", kicker: "text-good" },
+  }[tone];
+  return (
+    <Card className={`border-l-4 p-6 ${tones.edge}`}>
+      <p className={`text-[11px] font-semibold tracking-wider uppercase ${tones.kicker}`}>{label}</p>
+      <p className="mt-2 max-w-4xl text-[1.0625rem] leading-relaxed text-ink">{children}</p>
+      {details && <Disclosure summary="Read the full reasoning">{details}</Disclosure>}
+    </Card>
+  );
+}
+
+/**
+ * Collapsed prose that still reaches paper.
+ *
+ * CSS cannot open a `<details>`: Chrome hides a closed panel with
+ * `content-visibility` on `::details-content`, which `display: block` does not
+ * override. So the element opens itself on `beforeprint` and goes back to
+ * however the reader left it afterwards. globals.css only hides the twisty.
+ */
+export function Disclosure({
+  summary,
+  children,
+  className = "",
+}: {
+  summary: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let wasOpen = el.open;
+    const before = () => {
+      wasOpen = el.open;
+      el.open = true;
+    };
+    const after = () => {
+      el.open = wasOpen;
+    };
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, []);
+
+  return (
+    <details ref={ref} className={`print-open group mt-4 ${className}`}>
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded text-sm font-medium text-brand-700 hover:text-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400 [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-4 transition-transform duration-150 group-open:rotate-90" aria-hidden />
+        {summary}
+      </summary>
+      <div className="mt-3 space-y-3 text-sm leading-relaxed text-muted [&_strong]:text-ink">{children}</div>
+    </details>
   );
 }

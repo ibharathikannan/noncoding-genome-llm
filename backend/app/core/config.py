@@ -20,7 +20,7 @@ DEFAULT_RUNS_DIR = REPO_ROOT / "research" / "runs"
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    app_name: str = "p8-dashboard API"
+    app_name: str = "Interpretation of non-coding genome using deep learning and large language model (LLM) — API"
     environment: Literal["development", "production"] = "development"
 
     postgres_host: str = "localhost"
@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     # The promoter classifier is pulled from Hugging Face at start-up and held
     # in memory, the same way the NeuroLens backend does it. Inference is
     # CPU-only: the model is ~4 MB and a single 300 bp sequence is milliseconds.
-    hf_repo_id: str = "Bharathikannan/logo-p8-chr22-3mer"
+    hf_repo_id: str = "Bharathikannan/logo"
     hf_classifier_filename: str = "classifier.safetensors"
     hf_config_filename: str = "classifier_config.json"
     hf_revision: str = ""          # pin a commit for reproducible deployments

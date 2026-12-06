@@ -26,10 +26,10 @@ export function LoadingOverlay() {
       role="status"
       aria-live="polite"
       aria-label="Loading"
-      className="fixed inset-0 z-[100] flex animate-fade-in items-center justify-center bg-canvas/70 backdrop-blur-sm motion-reduce:animate-none"
+      className="fixed inset-0 z-[100] flex animate-fade-in items-center justify-center bg-canvas/60 backdrop-blur-sm motion-reduce:animate-none"
     >
       <div className="rounded-2xl bg-surface/95 p-5 shadow-pop ring-1 ring-line">
-        <span className="block size-10 animate-spin rounded-full border-4 border-line border-t-brand-400 motion-reduce:animate-pulse" />
+        <span className="block size-10 animate-spin rounded-full border-4 border-line border-t-brand-600 motion-reduce:animate-pulse" />
       </div>
     </div>
   );

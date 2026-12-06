@@ -25,3 +25,13 @@ next-env.d.ts
 # runs/ also matches frontend/src/app/(dashboard)/runs/, which silently kept
 # the two run pages out of git. research/runs/ is excluded by research/.gitignore.
 /runs/
+# Local development helpers, not part of the project. They talk to a local
+# backend and a local database to review the UI signed in; nothing here is
+# needed to build, test, run or deploy.
+/get_local_token.py
+/make_local_test_admin.py
+/set_azure_db.py
+
+# Course-supplied P8 briefing document. Same reasoning as research/docs/*.pdf:
+# its copyright is not ours to publish.
+/docs/*.docx

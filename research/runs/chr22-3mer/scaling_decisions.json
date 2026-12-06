@@ -1,0 +1,29 @@
+{
+  "reference": {
+    "hardware": "4x Nvidia Tesla V100 SXM3 32GB",
+    "effective_batch_size": 2048,
+    "gpu_memory_MiB_per_gpu": 17016,
+    "steps_per_epoch": 4000,
+    "hours_per_epoch": 11.4,
+    "corpus": "full hg19, >180 million training records",
+    "mlm_accuracy_plateau": 0.894,
+    "source": "Supplementary Tables S1 and S5"
+  },
+  "this_run": {
+    "hardware": "NVIDIA GeForce RTX 5060 Laptop GPU",
+    "effective_batch_size": 64,
+    "max_steps": 1500,
+    "corpus_windows": 24000,
+    "corpus_bp": 7200000,
+    "training_items": 72000,
+    "precision": "bf16",
+    "kmer": 3
+  },
+  "reasons": {
+    "batch_size": "Single 8 GB card cannot hold the reference batch of 2048, which the paper reports needing 17,016 MiB per GPU across four GPUs. Gradient accumulation matches the effective batch where it matters for the learning rate.",
+    "corpus": "Corpus size is the independent variable of the planned scaling study, so reducing it is a design choice as well as a constraint.",
+    "steps": "Supplementary Table S5 shows MLM accuracy at 0.885 after one epoch and plateauing at 0.894, and Table S8 shows two pretraining epochs capture most of the downstream benefit. Short runs are therefore informative rather than merely cheap.",
+    "precision": "Mixed precision roughly halves activation memory.",
+    "framework": "PyTorch rather than the published TensorFlow, approved in writing on 2 December 2026; the released code also targets a CUDA release predating this hardware."
+  }
+}

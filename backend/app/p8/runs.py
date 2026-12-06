@@ -139,16 +139,26 @@ class RunStore:
         return {"bytes": stat.st_size, "modified_at": stat.st_mtime}
 
     def comparison_files(self, name: str) -> list[str]:
-        """Names of candidate ``finetune.py --out`` results in this run directory."""
+        """Names of candidate ``finetune.py --out`` results in this run directory.
+
+        Only files that actually carry a comparison are listed. A run directory
+        also collects benchmark output and other analyses, and offering those in
+        the picker would present a choice that renders nothing when taken.
+        """
         run_dir = self._dir(name)
         try:
-            found = [
+            names = [
                 p.name
                 for p in run_dir.iterdir()
                 if p.is_file() and p.suffix == ".json" and p.name not in _RESERVED_JSON
             ]
         except OSError:
             return []
+        found = []
+        for candidate in names:
+            data = read_json(run_dir / candidate, self.cache_seconds)
+            if isinstance(data, dict) and isinstance(data.get("results"), dict):
+                found.append(candidate)
         return sorted(found)
 
     def comparison(self, name: str, filename: str | None = None) -> tuple[str, dict[str, Any]] | None:

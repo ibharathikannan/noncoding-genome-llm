@@ -4,7 +4,8 @@ import { GroupedBarChart } from "@/components/charts/BarChart";
 import { LineChart } from "@/components/charts/LineChart";
 import { ChartCard, LegendSwatch, SERIES_COLORS, dataTableClass } from "@/components/charts/shared";
 import { RequirePermission } from "@/components/RequirePermission";
-import { Alert, Badge, Card, PageHeader, PageLoader, Stat, Table, Td, Th } from "@/components/ui";
+import { Alert, Badge, Card, PageHeader, PageLoader, Stat, Table, Takeaway, Td, Th } from "@/components/ui";
+import { Clock, Gauge, TrendingDown, TrendingUp } from "lucide-react";
 import { formatCount, formatDelta, formatMetric } from "@/lib/format";
 import { useFetch } from "@/lib/hooks";
 import type { ReferenceResults } from "@/lib/types";
@@ -49,15 +50,14 @@ function Reference() {
 
       <div className="space-y-6">
         <Alert tone="info">
-          Every number on this page is the paper&apos;s, measured on {data.hardware} over the full hg19 corpus. They
-          are held as constants in the backend and shared with the training project&apos;s own{" "}
-          <code className="text-xs">REFERENCE_RESULTS</code>, so the two always quote the same figures. Nothing here is
-          a result from this project.
+          Nothing on this page is a result from this project: every number is the paper&apos;s, measured on{" "}
+          {data.hardware} over the full hg19 corpus.
         </Alert>
 
         <Card className="grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4">
           <Stat
             label="Gain on TATA+ (n = 2,067)"
+            icon={TrendingUp}
             value={formatDelta(smallGain, 3)}
             unit="F1"
             tone="brand"
@@ -65,12 +65,14 @@ function Reference() {
           />
           <Stat
             label="Gain on BOTH (n = 16,455)"
+            icon={TrendingDown}
             value={formatDelta(largeGain, 3)}
             unit="F1"
             hint="Largest labelled set, same comparison."
           />
           <Stat
             label="MLM accuracy plateau"
+            icon={Gauge}
             value={`${formatMetric(Math.min(...ks.map((k) => data.mlm_accuracy_plateau_by_k[k]!)), 3)}–${formatMetric(
               Math.max(...ks.map((k) => data.mlm_accuracy_plateau_by_k[k]!)),
               3,
@@ -79,6 +81,7 @@ function Reference() {
           />
           <Stat
             label="Cost per pretraining epoch"
+            icon={Clock}
             value={`${data.hours_per_epoch_by_k[ks[0]!]}–${data.hours_per_epoch_by_k[ks[ks.length - 1]!]}`}
             unit="h"
             hint={`On ${data.hardware}.`}
@@ -86,19 +89,24 @@ function Reference() {
         </Card>
 
         {/* The one thing to take away, said plainly rather than left to the chart. */}
-        <Card className="border-brand-700/50 p-6">
-          <h2 className="text-sm font-semibold text-brand-300">The headline, in the paper&apos;s own numbers</h2>
-          <p className="mt-2 max-w-4xl leading-relaxed">
-            The pretraining benefit is concentrated almost entirely on the smallest labelled set. On TATA+ promoters
-            (n = {formatCount(tataPlus?.n_positive)}), pretraining moves F1 from{" "}
-            <strong>{formatMetric(tataPlus?.random_init, 3)}</strong> to{" "}
-            <strong>{formatMetric(tataPlus?.pretrain_32ep, 3)}</strong> — a gain of{" "}
-            <strong className="text-brand-300">{formatDelta(smallGain, 3)}</strong>. On the combined set
-            (n = {formatCount(both?.n_positive)}) the same pretraining is worth{" "}
-            <strong>{formatDelta(largeGain, 3)}</strong>. That is the label-scarcity thesis of this project, stated in
-            the published results: pretraining buys the most where labels are fewest.
-          </p>
-        </Card>
+        <Takeaway
+          label="The headline, in the paper's own numbers"
+          details={
+            <p>
+              On TATA+ (n = {formatCount(tataPlus?.n_positive)}) pretraining moves F1 from{" "}
+              <strong>{formatMetric(tataPlus?.random_init, 3)}</strong> to{" "}
+              <strong>{formatMetric(tataPlus?.pretrain_32ep, 3)}</strong>. On the combined set (n ={" "}
+              {formatCount(both?.n_positive)}) the same pretraining is worth only{" "}
+              <strong>{formatDelta(largeGain, 3)}</strong>. These figures are held as constants in the backend and
+              shared with the training project&apos;s own <strong>REFERENCE_RESULTS</strong>, so the two always quote
+              the same numbers.
+            </p>
+          }
+        >
+          Pretraining buys <strong>{formatDelta(smallGain, 3)}</strong> F1 on the smallest labelled set and only{" "}
+          <strong>{formatDelta(largeGain, 3)}</strong> on the largest. That is the label-scarcity thesis of this
+          project, stated in the published results.
+        </Takeaway>
 
         <PromoterChart data={data} />
         <ChromatinChart data={data} />

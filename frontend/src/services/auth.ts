@@ -16,6 +16,9 @@ export const authService = {
 
   me: () => api<CurrentUser>("/api/auth/me", { expectUnauthorized: true }),
 
+  /** Public, unauthenticated: what the signed-out pages need (backend: app/main.py). */
+  meta: () => api<{ app_name: string; allow_registration: boolean }>("/api/meta", { expectUnauthorized: true }),
+
   logout: () => api("/api/auth/logout", { method: "POST", expectUnauthorized: true }),
 
   changePassword: (currentPassword: string, newPassword: string) =>

@@ -90,12 +90,7 @@ function ScalingReport() {
       <PageHeader
         eyebrow="Documented record"
         title="Scaling decisions"
-        description={
-          <>
-            Every reduction from the published configuration, with the reason for it. The supervisor&apos;s written
-            approval requires this record, so the page is laid out to be printed and filed as it stands.
-          </>
-        }
+        description="Every reduction from the published configuration, with its reason. Laid out to be printed and filed."
         actions={
           <div className="print-hide flex flex-wrap items-center gap-2">
             {runs.data.length > 1 && (

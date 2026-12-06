@@ -27,22 +27,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen lg:flex">
       {open && (
         <div
-          className="print-hide fixed inset-0 z-30 bg-canvas/70 backdrop-blur-[1px] lg:hidden"
+          className="print-hide fixed inset-0 z-30 bg-sidebar/40 backdrop-blur-[1px] lg:hidden"
           onClick={() => setOpen(false)}
         />
       )}
 
       <aside
-        className={`print-hide fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line bg-sidebar text-muted transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+        className={`print-hide fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-sidebar text-sidebar-muted transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-line px-5">
-          <Link href="/" onClick={() => setOpen(false)} aria-label={`${APP_NAME} home`} className="rounded-md text-ink">
+        <div className="flex h-16 items-center justify-between border-b border-sidebar-line px-5">
+          <Link href="/" onClick={() => setOpen(false)} aria-label={`${APP_NAME} home`} className="rounded-md text-sidebar-ink">
             <Logo />
           </Link>
           <button
-            className="rounded-md p-1.5 text-muted hover:bg-sidebar-hover hover:text-ink lg:hidden"
+            className="rounded-md p-1.5 text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-ink lg:hidden"
             onClick={() => setOpen(false)}
             aria-label="Close menu"
           >
@@ -50,13 +50,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        <nav className="scroll-thin flex-1 space-y-6 overflow-y-auto px-3 py-5" aria-label="Main">
+        <nav className="scroll-thin-dark flex-1 space-y-6 overflow-y-auto px-3 py-5" aria-label="Main">
           {NAV_GROUPS.map((group) => {
             const items = visible.filter((item) => item.group === group);
             if (items.length === 0) return null;
             return (
               <div key={group}>
-                <p className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-muted/70 uppercase">{group}</p>
+                <p className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-sidebar-muted uppercase">{group}</p>
                 <ul className="space-y-0.5">
                   {items.map(({ label, href, icon: Icon }) => {
                     const active = isActive(pathname, href);
@@ -68,11 +68,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                           aria-current={active ? "page" : undefined}
                           className={`relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                             active
-                              ? "bg-sidebar-active text-ink before:absolute before:top-2 before:bottom-2 before:-left-3 before:w-[3px] before:rounded-r-full before:bg-brand-400"
-                              : "hover:bg-sidebar-hover hover:text-ink"
+                              ? "bg-sidebar-active text-sidebar-ink before:absolute before:top-2 before:bottom-2 before:-left-3 before:w-[3px] before:rounded-r-full before:bg-brand-400"
+                              : "hover:bg-sidebar-hover hover:text-sidebar-ink"
                           }`}
                         >
-                          <Icon className={`size-[18px] ${active ? "text-brand-300" : "text-muted/70"}`} aria-hidden />
+                          <Icon className={`size-[18px] ${active ? "text-brand-300" : "text-sidebar-muted"}`} aria-hidden />
                           {label}
                         </Link>
                       </li>
@@ -84,13 +84,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <p className="border-t border-line px-5 py-4 text-xs leading-relaxed text-muted/70">
-          P8 · NUS-ISS MTech AI Systems. Runs at reduced scale; reference figures are quoted, not reproduced.
+        <p className="border-t border-sidebar-line px-5 py-4 text-xs leading-relaxed text-sidebar-muted">
+          {APP_NAME} · NUS-ISS MTech AI Systems. Runs at reduced scale; reference figures are quoted,
+          not reproduced.
         </p>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="print-hide sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-surface/85 px-4 backdrop-blur sm:px-8">
+        <header className="print-hide sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur sm:px-8">
           <button
             className="rounded-md p-2 text-muted hover:bg-raised hover:text-ink lg:hidden"
             onClick={() => setOpen(true)}

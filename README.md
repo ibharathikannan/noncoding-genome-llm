@@ -1,293 +1,316 @@
-# p8-dashboard
+## SECTION 1 : PROJECT TITLE — P8: Interpretation of the Non-Coding Genome using Deep Learning and a Large Language Model
 
-A FastAPI + Next.js dashboard for **P8** — a PyTorch re-implementation of LOGO
-(Yang et al. 2022, *Nucleic Acids Research* 50(14):e81) at reduced scale on a
-single 8 GB RTX 5060.
+**A PyTorch re-implementation of LOGO at reduced scale, with the controls needed to tell whether pretraining actually helped.** LOGO (Yang et al. 2022) is a lightweight ALBERT-style language model of the human genome: it is pretrained by masked-token prediction on unlabelled DNA, then fine-tuned on small labelled benchmarks. This project rebuilds that architecture from the paper and its supplement, trains it on one 8 GB laptop GPU, and measures it against baselines the original work does not report — including a 67-parameter composition control that turns out to explain most of the published benchmark.
 
-It does two things:
+- **Stack:** PyTorch · FastAPI (Python) · Next.js · PostgreSQL · Hugging Face · one Docker container for Azure Container Registry + Web App
+- **Reference paper:** Yang et al. 2022, *Nucleic Acids Research* 50(14):e81, [doi:10.1093/nar/gkac326](https://doi.org/10.1093/nar/gkac326)
+- **Supervisors:** A/Prof Chua Chin Heng Matthew (Department of Biomedical Informatics, Yong Loo Lin School of Medicine, NUS) with Dr Nguyen Quoc Khanh Le
 
-1. **Monitors the training project.** It reads the run files that
-   `p8-logo-pytorch` writes — `history.json`, `scaling_decisions.json`,
-   `model_config.json` — and renders the pretraining curves, the documented
-   scaling decisions, the paper's published baselines, the local-context MLM
-   ceiling, and a pretrained-vs-random-init comparison.
-2. **Is a full-stack app in its own right.** Registration, login, an httpOnly
-   JWT session, users with create/edit/deactivate, roles with a permission
-   catalogue, and account and profile pages.
+> A modern PyTorch re-implementation at reduced scale was approved in writing on **2 December 2026**, subject to four conditions: architectural fidelity, documented scaling decisions, appropriate baselines, and a focus on *understanding the effects of architectural changes* rather than matching reported performance. Those four conditions shape this repository, and Section 6.6 reports against each of them.
 
-Nothing from the PyTorch project is copied into this repository, and this
-backend never imports from it or loads a model checkpoint. It reads JSON from a
-directory you point it at.
+> Research re-implementation for an NUS-ISS MTech (Artificial Intelligence Systems) practice module — reference figures from the published work are **quoted for orientation, not reproduced**. This model is trained on chromosome 22 alone and is not a genomics tool.
 
 ---
 
-## Architecture
+## SECTION 2 : EXECUTIVE SUMMARY / PAPER ABSTRACT
 
-```
-browser ──▶ Next.js (port 3000) ──/api/*──▶ FastAPI (port 8000) ──▶ PostgreSQL
-                   │                              │
-            React pages, charts              reads P8_RUNS_DIR
-                                             (run JSON, read-only)
-```
+Most of the human genome does not code for protein, and interpreting it is limited by how little of it is labelled. Language-model approaches such as LOGO answer that directly: masked-token prediction needs no annotation, so pretraining can use the whole genome and only the fine-tuning step needs labels. The published work demonstrates this on promoter identification and related tasks.
 
-The browser only ever talks to the Next.js origin. `/api/*` is rewritten
-server-side to FastAPI (`frontend/next.config.ts`), so the session cookie is
-same-origin, `httpOnly`, and **there is no CORS to configure**. The rewrite
-target is baked in at build time from `BACKEND_URL`, which is why the Dockerfile
-sets it as an `ENV` in the build stage.
+This project reproduces the architecture faithfully, scales the training honestly, and then asks a question the original does not: **how much of the benchmark score is the language model, and how much is base composition?**
 
-```
-backend/
-  schema.sql              the database, applied at every startup (idempotent)
-  app/main.py             app factory, lifespan, health check, router wiring
-  app/core/               config (pydantic-settings), security (JWT + bcrypt),
-                          permissions (the authorization catalogue)
-  app/db/postgres.py      asyncpg pool, schema application, SQL helpers
-  app/api/deps.py         dependency injection, Principal, require_permissions
-  app/api/routers/        auth, users, roles, profile, p8
-  app/repositories/       raw SQL, one module per table
-  app/services/           business rules (users, p8) and domain errors
-  app/p8/runs.py          the run-directory reader, with a small file cache
-  app/p8/reference.py     the paper's published numbers, as constants
-frontend/
-  src/proxy.ts            anonymous visitors are bounced to /login (a UX gate)
-  src/app/(dashboard)/    every signed-in page
-  src/components/charts/  the SVG chart kit (no chart library)
-  src/lib/                api client, auth context, formatting, nav
-  src/services/           one module per backend router; pages never call api()
-```
+- **Architecture.** Rebuilt from the paper and its supplement, and checked against Supplementary Table S1 at four values of *k*: parameter counts match to within **0.11%**, with a constant −1,032 offset that does not grow with vocabulary size — so every vocabulary-scaled tensor is exactly right. Supplementary Text S1's worked example settles the tokenisation ambiguity (k-mers are non-overlapping within a set), which matters because reading it the other way lets neighbouring tokens leak the masked answer.
+- **Scaling.** 4×V100 32GB → one RTX 5060 8GB; effective batch 2,048 → 48; full hg19 → chromosome 22; TensorFlow → PyTorch. Every reduction is recorded against the published setting with its reason, on a page built to be printed and filed.
+- **Controls.** Five arms on identical folds — a 1D CNN trained from scratch, LOGO at random init, a frozen-encoder linear probe, full fine-tuning, and a **67-parameter logistic regression on GC content, CpG density and 3-mer frequencies** — under nested cross-validation with per-fold learning-rate selection and automatic detection of folds that collapsed to one class.
+- **The finding.** On the benchmark as the paper's Supplementary Text S2 constructs it, **no arm clearly beats the 67-parameter regression**: the task is largely separable on base composition. Building negatives by a **k-mer-preserving shuffle at k=3** — which fixes GC, CpG and all 64 trinucleotide frequencies by construction — puts that control at chance (AUROC 0.5000) and changes the picture: pretraining then shows a clear benefit (AUROC **0.5231 → 0.6873**, degenerate folds 9/10 → 0/10), while a 264k-parameter CNN still beats the 906k-parameter pretrained encoder at **0.8960**.
 
-### Where the numbers come from
+Two measurement errors had to be found and fixed before any of these signs could be trusted — a control that never converged, and an early-stopping epoch chosen on the test fold. Both are documented in full, because each produced a confident, plausible, wrong number first.
 
-| Page | Source |
-|---|---|
-| Runs, run detail | `$P8_RUNS_DIR/<run>/history.json`, `model_config.json`, `scaling_decisions.json` |
-| Scaling decisions | `$P8_RUNS_DIR/<run>/scaling_decisions.json` |
-| Reference results | `backend/app/p8/reference.py` (constants) |
-| Local-context ceiling | `backend/app/p8/reference.py`, plus the best run's own eval accuracy |
-| Pretrained vs random | any `*.json` with a `results` object in the run directory |
-| Promoter prediction | the classifier pulled from Hugging Face at start-up (`HF_REPO_ID`) |
-
-`reference.py` holds the same figures as `REFERENCE_RESULTS` in the training
-project's `src/logo/evaluate.py`. They are duplicated deliberately, so **if they
-change there, change them here in the same commit.**
-
-### The model the dashboard serves
-
-The prediction page scores sequences with a promoter classifier fine-tuned from
-this project's pretrained encoder. It follows the pattern the NeuroLens backend
-already uses in production: the weights live on Hugging Face, the backend
-downloads them once at start-up on a background thread, and the API answers
-immediately while that happens. No weights are baked into the image.
-
-The architecture is **not** copied into the backend. The Dockerfile copies
-`research/src/logo` into the image and the backend imports it, so the model
-that is served can never drift from the one that was trained. Locally the
-backend finds the same package through `MODEL_CODE_DIR`.
-
-`GET /api/model` reports the loader's state — `ready`, `loading`, `disabled` or
-`error` — and the prediction page shows it. Set `SKIP_MODEL_LOAD=true` to run
-the research pages with no model at all.
-
-### What the research numbers actually say
-
-The cross-validated comparison on chromosome 22 promoters (745 positives, 745
-background windows, 10 folds) gives **pretrained F1 0.8423 ± 0.0237** against
-**random-init 0.8326 ± 0.0212** — a gain of **+0.0097**, which is *smaller than
-the spread between folds*. The dashboard says so in those words rather than
-calling it a pass.
-
-That is worth stating plainly because an earlier run of the same comparison
-showed +0.102, and that number was an artifact: the random-init control
-collapsed to predicting one class in three of five folds because the learning
-rate was too low for training from scratch. Giving the control a fair budget
-removed almost all of the apparent benefit. If you re-run this, check the
-per-fold output of the baseline before believing any gain.
+A FastAPI + Next.js dashboard reads the training run directory and renders the curves, the scaling record, the published baselines and the comparisons, and serves the fine-tuned classifier for live scoring.
 
 ---
 
-## Running it locally (two processes)
+## SECTION 3 : CREDITS / PROJECT CONTRIBUTION
 
-You need Python 3.12+, Node 22+, and a PostgreSQL you can reach.
+| Official Full Name | Student ID (MTech Applicable) | Work Items (Who Did What) | Email (Optional) |
+| :------------ |:---------------:| :-----| :-----|
+| Ilanchezhiyan Bharathikannan | A0134740M | 1. Scoped the project with the supervisor and obtained written approval for a reduced-scale PyTorch re-implementation under four stated conditions<br>2. Re-implemented the LOGO architecture from the paper and its 35-page supplement: k-mer tokeniser, ALBERT-style encoder with factorised embeddings and cross-layer parameter sharing, MLM head tied to the input embedding, `[CLS]` pooling for classification<br>3. Validated fidelity against Supplementary Table S1 at k=3,4,5,6 and proved the residual parameter offset is vocabulary-independent, so the match is structural rather than coincidental<br>4. Resolved the tokenisation ambiguity from Supplementary Text S1's worked example and pinned it with a regression test, preventing an answer-leaking overlapping scheme<br>5. Built the pretraining pipeline (15% masking, 80-10-10, checkpoint-resume) and ran it end to end on real hg19 chromosome 22 for 9,000 steps<br>6. Documented every scaling decision against the published configuration with its reason, and built a printable record of it for supervisor sign-off<br>7. Derived a count-based local-context ceiling for masked-token accuracy and showed the trained model exceeds it (0.154 against 0.131), establishing that it uses more than its immediate neighbours<br>8. Found and reported an open discrepancy: under overlapping stride-1 tokenisation the ceiling is 1.000, which cannot be reconciled with the paper's reported 0.894 plateau<br>9. Built the EPDnew promoter benchmark per Supplementary Text S2, with four negative-set constructions: flanking, random, GC-matched and k-mer-preserving shuffled<br>10. Implemented the Altschul–Erikson k-mer-preserving shuffle generalised to arbitrary k, measured its rejection-sampling acceptance rates empirically, and established k=3 as the minimum sufficient order<br>11. Built the baseline suite: five arms on identical folds, nested cross-validation, per-fold learning-rate selection ranked on MCC, and automatic degenerate-fold detection<br>12. Found and fixed two measurement errors — a random-init control that never converged (apparent gain +0.102, actually +0.008) and an early-stopping epoch chosen on the reported test fold<br>13. Found and fixed a fold-leakage defect where paired positives and their derived negatives were split across folds, producing a below-chance AUROC of 0.2372, and added group-aware cross-validation<br>14. Established the project's central result: the published benchmark is largely separable on base composition, and once that is removed by construction, pretraining helps but a 1D CNN beats the pretrained transformer<br>15. Built the FastAPI backend: JWT sign-in, roles with a permission catalogue, user administration, a read-only reader for the training run directory, and a promoter classifier loaded from Hugging Face at start-up<br>16. Built the Next.js dashboard: pretraining runs, scaling decisions, reference results, local-context ceiling, pretrained-vs-random comparison, live promoter prediction, and user and role administration, with a hand-written accessible SVG chart kit<br>17. Packaged the dashboard, API and model code into one Docker image with a GitHub Actions pipeline to Azure Container Registry and an Azure Web App<br>18. Wrote 52 automated tests, a 52-page project handbook, a teaching walkthrough, and the developer guide | |
 
-### 1. PostgreSQL
+---
 
-Any instance will do. With Docker:
+## SECTION 4 : VIDEO OF SYSTEM MODELLING & USE CASE DEMO
 
-```powershell
-docker run -d --name p8-dash-pg -e POSTGRES_PASSWORD=devpassword -e POSTGRES_DB=p8dashboard -p 5432:5432 postgres:16-alpine
-```
+> **To be recorded.** Replace this line with the video link before submission.
 
-The schema is applied automatically on backend startup. To create it by hand
-instead:
+Planned as two parts. **Part A** demonstrates the dashboard: the documented scaling record, the pretraining curves against the published plateau, the local-context ceiling and the open discrepancy it exposes, the pretrained-versus-random comparison, and live scoring of a DNA sequence. **Part B** explains how it works and what it found: the architecture and its fidelity check, the tokenisation ambiguity, why a 67-parameter regression was added as a control, what the k-mer-preserving shuffle does and why k=3 is the minimum order, the two measurement errors that had to be fixed, and the limits of what can be claimed at this scale.
 
-```powershell
-psql -d p8dashboard -f backend/schema.sql
-```
+---
 
-### 2. Backend
+## SECTION 5 : USER GUIDE
 
-```powershell
-cd backend
-python -m venv .venv
-```
+### [ 1 ] Run the dashboard on your own machine
 
-```powershell
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
+You need **Python 3.12+**, **Node.js 22+**, and a PostgreSQL you can reach.
 
-```powershell
-Copy-Item .env.example .env
-```
+> $ git clone &lt;this repository&gt;
 
-Then edit `backend/.env`: set `POSTGRES_PASSWORD`, generate a real
-`JWT_SECRET_KEY`, and leave `P8_RUNS_DIR` blank unless the training
-runs live somewhere other than `research/runs` in this repository, which is the
-default.
+> $ cd p8-dashboard
 
-```powershell
-python -c "import secrets; print(secrets.token_urlsafe(48))"
-```
+Start PostgreSQL (any instance will do; the schema is applied automatically at backend start-up):
 
-```powershell
-.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
-```
+> $ docker run -d --name p8-dash-pg -e POSTGRES_PASSWORD=devpassword -e POSTGRES_DB=p8dashboard -p 5432:5432 postgres:16-alpine
 
-On first start it creates the `admin`, `user` and `researcher` roles and, if the
-users table is empty, the administrator from `FIRST_ADMIN_EMAIL` /
-`FIRST_ADMIN_PASSWORD`. Interactive API docs are at
-<http://localhost:8000/docs> in development.
+Backend:
 
-### 3. Frontend
+> $ cd backend
+
+> $ python -m venv .venv
+
+> $ .venv\Scripts\python.exe -m pip install -r requirements.txt
+
+> $ copy .env.example .env          (macOS/Linux: cp .env.example .env)
+
+Then edit `backend/.env`: set `POSTGRES_PASSWORD`, generate a real `JWT_SECRET_KEY`, and set `FIRST_ADMIN_EMAIL` / `FIRST_ADMIN_PASSWORD`. Leave `P8_RUNS_DIR` blank unless the training runs live somewhere other than `research/runs`, which is the default.
+
+> $ python -c "import secrets; print(secrets.token_urlsafe(48))"      (a JWT_SECRET_KEY)
+
+> $ .venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 
 In a second terminal:
 
-```powershell
-cd frontend
-```
+> $ cd frontend
 
-```powershell
-npm install
-```
+> $ npm install
 
-```powershell
-Copy-Item .env.example .env.local
-```
+> $ copy .env.example .env.local    (macOS/Linux: cp .env.example .env.local)
 
-```powershell
-npm run dev
-```
+> $ npm run dev
 
-Open <http://localhost:3000> and sign in as the first administrator. Change that
-password straight away on the account page.
+> **Go to URL using web browser** http://localhost:3000 and sign in as the first administrator from `backend/.env`. Change that password on the account page straight away.
 
----
+On first start the backend creates the `admin`, `user` and `researcher` roles and, if the users table is empty, the first administrator. Interactive API documentation is at http://localhost:8000/docs in development.
 
-## Running it as one container
+### [ 2 ] What to look at
 
-The image runs both processes: uvicorn on `127.0.0.1:8000` (not published) and
-the Next.js standalone server on `3000`. `start.sh` waits on both and exits if
-either dies, so the platform restarts the container.
-
-```powershell
-docker build -t p8-dashboard:local .
-```
-
-The training runs are **not** baked into the image. Mount them read-only and
-point `P8_RUNS_DIR` at the mount:
-
-```powershell
-docker run --rm -p 3000:3000 --env-file backend/.env -e POSTGRES_HOST=host.docker.internal -e P8_RUNS_DIR=/app/runs -v ${PWD}\research\runs:/app/runs:ro p8-dashboard:local
-```
-
-Without the mount the app still runs; the research pages show their empty state
-and the backend logs one warning at boot. `backend/.env` is never copied into
-the image (`.dockerignore` excludes `**/.env`) — configuration is passed in at
-run time.
-
-For deployment to Azure Container Registry and a Web App, see
-[DEPLOY.md](DEPLOY.md).
-
----
-
-## Authorization
-
-A role is a named set of `resource:action` permissions, stored in Postgres. The
-catalogue lives in `backend/app/core/permissions.py` and is the single source of
-truth: add a permission there and it appears in the role editor automatically
-(the frontend reads `GET /api/roles/permissions`).
-
-| Role | Permissions |
+| Page | What it shows |
 |---|---|
-| `admin` | always every permission in the catalogue, with no migration needed |
-| `user` | none — can sign in and manage their own account and profile |
-| `researcher` | `p8:read` — the research pages, and nothing administrative |
+| **Overview** | the best run at a glance, and the MLM accuracy curve against the published plateau |
+| **Runs** | every run directory the backend can see, newest first, read from each run's own files |
+| **Scaling decisions** | the published setup, what this run actually did, and the reason for each reduction — laid out to be printed and filed |
+| **Promoter prediction** | paste or load a DNA sequence and score it; the card below states plainly what the model is and is not |
+| **Reference results** | the paper's published figures, held as constants, with a note that they are quoted and not reproduced |
+| **Local-context ceiling** | how much of a masked k-mer is predictable from its neighbours alone, and the open discrepancy with the paper |
+| **Pretrained vs random** | the comparison that matters, with its fold spread shown rather than hidden |
+| **Users / Roles** | administration: accounts, and roles as named sets of permissions |
 
-The user and their role are re-read from the database on **every** request, so
-deactivating a user or editing a role takes effect immediately. Guard rails that
-are enforced in `app/services/users.py` rather than the UI: you cannot change
-your own role or deactivate yourself, only an admin can touch an admin or grant
-the admin role, the last active administrator cannot be removed, and
-self-registration always produces a plain `user`.
+Sign in as the first administrator to see every page. A `researcher` role (`p8:read`) sees the research pages and nothing administrative; a plain `user` can sign in and manage only their own account.
 
-`frontend/src/proxy.ts` and `<RequirePermission>` are UX only — they keep people
-out of pages that would just show errors. The API enforces permissions
-regardless.
+### [ 3 ] Reproduce the research
 
----
+> $ cd research
 
-## Charts
+> $ python -m venv .venv --system-site-packages
 
-Written by hand as inline SVG in `src/components/charts/`; there is no chart
-library. Two forms cover every page: `LineChart` (multi-series, crosshair
-readout, dashed reference annotations) and `GroupedBarChart` (horizontal,
-zero-based, optional ± std whiskers).
+> $ .venv\Scripts\python.exe -m pip install -r requirements.txt
 
-The conventions they follow, which are worth keeping if you add a third:
+> $ .venv\Scripts\python.exe -I -m pytest tests/ -q        (52 tests; no download or GPU needed)
 
-- **One y-axis, always.** Loss and accuracy are two charts, never two scales on
-  one plot.
-- **Series colours are assigned by entity in a fixed order** from the
-  `--color-series-*` tokens in `globals.css` — never cycled, never recoloured
-  when a filter changes the series count. That order was validated for the dark
-  surface (lightness band, chroma floor, adjacent colour-blind separation ≥ 8,
-  normal-vision separation ≥ 15, ≥ 3:1 contrast).
-- **A published reference value is not a series.** It is an annotation: a dashed
-  violet rule with its own label, plus a sentence under the chart saying what it
-  is and why it is not a like-for-like target.
-- **Every chart has a table view** behind the toggle in its header, and a legend
-  whenever there are two or more series, so identity is never colour alone.
-- Axis labels carry units (`step`, `MLM accuracy`, `loss (nats)`, `AUROC`).
+Build the benchmark, then run the full suite:
 
-The scaling-decisions page has a print stylesheet: it is the documented record
-the supervisor's written approval requires, so it drops the app chrome and
-prints as ink on white.
+> $ .venv\Scripts\python.exe -I scripts/build_promoter_dataset.py --negatives shuffled --shuffle-order 3
 
----
+> $ .venv\Scripts\python.exe -I scripts/run_baseline_suite.py --csv data/promoters_chr22_shuf3.csv --checkpoint runs/&lt;run&gt;/checkpoint.pt
 
-## A note on pinned versions
+`notebooks/LOGO_P8_Control_Center.ipynb` runs the whole pipeline end to end in one place — setup, EDA, architecture audit, pretraining, the ceiling analysis, the controlled comparison, the deployable classifier, a local inference playground, and export and publication to Hugging Face. Full details are in [`research/README.md`](research/README.md).
 
-The dependency versions here match the StockSense project deliberately, so this
-app ships on a deployment path that is already proven. One consequence worth
-knowing: **`next@16.3.5` has published advisories** (image-optimization RCE and
-several cache-poisoning issues) that are fixed in `16.5.0`. `npm audit` reports
-it as critical. The pin was kept for consistency with the reference stack rather
-than silently bumped — upgrading is a one-line change in
-`frontend/package.json`, and worth doing before this is exposed publicly.
+### [ 4 ] Deployment
 
----
-
-## Testing what you changed
-
-```powershell
-cd frontend; npm run build
+```
+GitHub (push to main)
+   └─ GitHub Actions: build → Azure Container Registry → webhook → Azure Web App
+Azure Web App (one Docker container)
+   ├─ Next.js dashboard (port 3000)
+   └─ FastAPI backend (127.0.0.1:8000, not published)
+         ├─ PostgreSQL          users, roles, profiles
+         ├─ P8_RUNS_DIR         training run JSON, mounted read-only
+         └─ Hugging Face        the promoter classifier, downloaded at start-up
 ```
 
-```powershell
-cd frontend; npx eslint
-```
+- The browser only ever talks to the Next.js origin; `/api/*` is rewritten server-side to FastAPI, so the session cookie is same-origin and `httpOnly` and **there is no CORS to configure**.
+- **Model updates need no code change:** upload to Hugging Face, change `HF_REPO_ID` / `HF_REVISION` on the Web App, restart.
+- Training runs are **not** baked into the image, and neither are weights.
+- **Settings and secrets** are Web App configuration and GitHub secrets — never stored in this repository.
 
-The build runs TypeScript across every page, which catches the mistakes that
-matter most here — a response shape in `src/lib/types.ts` drifting from the
-pydantic schema it mirrors. ESLint also enforces that pages and components call
-the backend through `src/services/*` rather than `api()` directly.
+The one-time Azure and ACR steps, and the exact commands, are in [DEPLOY.md](DEPLOY.md).
+
+---
+
+## SECTION 6 : PROJECT REPORT / PAPER
+
+### 6.1 Business problem background
+
+Around 98% of the human genome does not code for protein, and that non-coding fraction carries most of the regulatory signal and most of the disease-associated variation. Interpreting it with supervised learning runs into a hard limit: labelled examples are expensive and scarce, so model capacity stops being the bottleneck long before data does. Earlier work bears this out — in a 2022 toxicity study, replacing a BiGRU with a transformer encoder did not improve accuracy, and the authors attributed that to dataset size rather than to the architecture.
+
+Language modelling answers that limitation directly. Masked prediction needs no annotation, so the pretraining corpus is the whole genome rather than whatever has been labelled. LOGO is the demonstration that this works on DNA. The question this project asks is narrower and more practical: **when a benchmark says pretraining helped, how do you know it did?**
+
+### 6.2 Project objectives & success measurements
+
+| Objective | How this project meets it | How it is measured |
+| --- | --- | --- |
+| Reproduce the architecture faithfully | Rebuilt from the paper and supplement; tokenisation ambiguity resolved from the Text S1 worked example | Parameter counts against Supplementary Table S1 at k=3,4,5,6; the offset must not grow with vocabulary size |
+| Scale honestly to available hardware | Every reduction from the published configuration recorded with its reason | A printable record: reference value, actual value, reason, row by row |
+| Show the pretrained model learned something | Count-based local-context ceiling for masked-token accuracy | Model eval accuracy must exceed the ceiling a neighbour-only predictor achieves |
+| Compare against appropriate baselines | Five arms on identical folds, including a 67-parameter composition control and a non-transformer CNN | Nested CV, per-fold LR selection on MCC, degenerate-fold count reported per arm |
+| Establish what the benchmark actually measures | Four negative-set constructions, up to a k-mer-preserving shuffle that fixes composition by construction | The composition arm's AUROC across constructions |
+| Study the effect of architecture, not match a number | Transformer against CNN on a benchmark where composition cannot win | AUROC gap at equal folds and equal tuning budget |
+
+### 6.3 Data and preprocessing
+
+**Pretraining corpus.** Human reference genome hg19, chromosome 22. Soft-masked bases are upper-cased and `N` runs handled explicitly; 1,000 bp windows give 34,886 windows (34.9 Mbp). Supplementary Text S1's scheme multiplies this k-fold by taking k starting offsets, giving 104,658 training items at k=3.
+
+**Tokenisation.** k-mers over `{A,C,G,T,N}`, so the vocabulary is exactly 5^k — 125 at k=3, matching Table S1. Within a set the k-mers are **non-overlapping**; the k sets come from the k starting offsets. This is the reading the supplement's worked example forces, and it matters: overlapping k-mers share k−1 bases, so a neighbour contains the masked answer.
+
+**Benchmark.** EPDnew promoters on chromosome 22 — 745 positives, 600 bp per Supplementary Text S2 — against an equal number of negatives. Four constructions were built and all four were measured:
+
+| Negatives | How they are built | What they control for |
+|---|---|---|
+| Flanking | windows adjacent to each promoter | the paper's own construction |
+| Random | random chr22 windows | nothing in particular |
+| GC-matched | sampled to match the positive GC distribution | GC content only |
+| **k-mer shuffled (k=3)** | each positive put through an Altschul–Erikson shuffle generalised to k | GC, CpG **and all 64 trinucleotide frequencies, exactly** |
+
+Shuffled negatives are derived from a specific positive, so they are **grouped with it** and never split across folds. Skipping that produced an AUROC of 0.2372 — far below chance, which is only possible when a model that memorises a training positive is systematically wrong on its paired negative.
+
+### 6.4 Project solution
+
+Two stages, as in the paper.
+
+**Stage 1 — pretraining.** Unlabelled chr22 → k-mer tokens → 15% masked (80-10-10) → ALBERT-style encoder (`L=2, E=128, H=256, A=8`, intermediate `4H`, factorised embedding, cross-layer sharing) → MLM head tied to the input embedding → cross-entropy at masked positions. NSP discarded.
+
+**Stage 2 — fine-tuning.** The same encoder, initialised from stage 1, with a classification head on `[CLS]`. Gradients still reach the encoder, so this is fine-tuning rather than a frozen feature extractor; the frozen case is run separately as an ablation.
+
+**The controls are the contribution.** Four of the five arms exist to make the fifth interpretable: a 1D CNN says whether a transformer is needed at all; random init says whether pretraining did anything; the frozen probe separates representation quality from fine-tuning capacity; and the 67-parameter composition regression says whether the task is about sequence at all.
+
+### 6.5 Project implementation
+
+| Layer | Choice | Why |
+|---|---|---|
+| Model code | PyTorch, `research/src/logo` | the published code targets CUDA 10, which does not support the available GPU |
+| Serving | the backend imports the *same* `src/logo` package from the image | the model served can never drift from the model trained |
+| Weights | Hugging Face, downloaded at start-up on a background thread | no weights in the image; the API answers while loading |
+| Backend | FastAPI + asyncpg + PostgreSQL | roles are rows, re-read on every request, so changes take effect immediately |
+| Frontend | Next.js, server-side `/api/*` rewrite | same-origin `httpOnly` session cookie, no CORS |
+| Charts | hand-written SVG, no chart library | one y-axis always; a published figure is an annotation, never a series |
+| Packaging | one Docker container, GitHub Actions → ACR → Azure Web App | the deployment path is proven on a previous project |
+
+### 6.6 Project performance & validation
+
+**Architectural fidelity** (Supplementary Table S1):
+
+| k | vocab (5^k) | this implementation | Table S1 | difference |
+|---|---|---|---|---|
+| 3 | 125 | 938,754 | 939,786 | −1,032 (−0.11%) |
+| 4 | 625 | 1,003,254 | 1,004,286 | −1,032 (−0.10%) |
+| 5 | 3,125 | 1,325,754 | 1,326,786 | −1,032 (−0.08%) |
+| 6 | 15,625 | 2,938,254 | 2,939,286 | −1,032 (−0.04%) |
+
+The offset is **constant**. Every vocabulary-scaled tensor must be exactly right or it would grow with k; the residual is one small fixed sub-module the paper does not enumerate.
+
+**Pretraining.** 9,000 steps on chr22, eval MLM accuracy **0.154**. A count-based predictor that sees both neighbouring k-mers tops out at **0.131** under the paper's non-overlapping scheme, so the model is using more of the window than its immediate neighbours. Under *overlapping* stride-1 tokenisation the same ceiling is **1.000**, because adjacent tokens share k−1 bases — an open discrepancy with the paper's reported 0.894 plateau that the text does not give enough detail to settle.
+
+**The benchmark, across three negative-set constructions** (10-fold nested CV, AUROC):
+
+| Negatives | Composition (67 params) | LOGO random init | LOGO pretrained FT | 1D CNN (264k) |
+|---|---:|---:|---:|---:|
+| Flanking (Text S2) | — | 0.8896 | 0.8926 | 0.9058 |
+| GC-matched | 0.7371 | 0.6937 | 0.7542 | 0.7592 |
+| **k=3 shuffled** | **0.5000** | 0.5231 | **0.6873** | **0.8960** |
+
+Three things to read from that table:
+
+1. **The composition column collapses to chance.** That is not an empirical finding, it is a guarantee: the k=3 shuffle preserves GC, CpG and all 64 trinucleotide frequencies by construction. A k=2 shuffle is not enough — it leaves trinucleotide structure free to drift, and a composition classifier reading 3-mers scores *better* on it than on the paper's own negatives. Preserving 4-mers adds nothing, because any 4-mer-preserving shuffle preserves 3-mers as a side effect.
+2. **Pretraining helps, but only once the shortcut is gone.** Random → pretrained on shuffled negatives is 0.5231 → 0.6873, with MCC 0.0355 → 0.2606 and degenerate folds 9/10 → 0/10. On GC-matched negatives the same gap sat inside a composition baseline scoring 0.7371 and was not trustworthy.
+3. **A CNN beats the pretrained transformer, by 0.21 AUROC, with 29% of the parameters.** The signal that survives 3-mer matching is local positional motif structure, and convolution has the right inductive bias for it. At this scale — chr22 alone, 9,000 steps, MLM accuracy 0.154 — the encoder has not learned enough to compete on it.
+
+**A trap in these numbers, stated because it is easy to fall into.** On the shuffled dataset a constant all-positive predictor scores F1 = 2/3 exactly, which outranks three of the four real arms. The composition arm's `0.6667 ± 0.0000` is that constant, and random-init's `0.6713` is the same artefact. **F1 is unusable on that dataset; AUROC and MCC are not.** For the same reason the suite's "pretrain gain vs random" column in the label-scarcity table is negative at every budget and means nothing there.
+
+**Against the supervisor's four conditions:**
+
+| Condition | Status |
+|---|---|
+| Architecture faithful to the essential design principles | **Met** — Table S1 to within 0.11%, with a vocabulary-independent residual |
+| Computational constraints and scaling decisions clearly documented | **Met** — a printable per-row record of every reduction and its reason |
+| Appropriate comparisons against published results or relevant baselines | **Met** — five arms, nested CV, degenerate-fold detection, three negative-set constructions |
+| Focus on the effects of architectural changes over matching performance | **Met** — the CNN-versus-transformer result on a benchmark where composition cannot win |
+
+**Engineering validation.** 52 automated tests, no download or GPU required. They pin the Text S1 worked example, the vocabulary-independence of the parameter offset, composition preservation of the shuffle at k=2,3,4, and that grouped folds never split a pair.
+
+### 6.7 Project conclusions: findings & recommendations
+
+**Findings.**
+
+1. The published promoter benchmark, as Supplementary Text S2 constructs it, is **largely separable on base composition**. A 67-parameter logistic regression is competitive with every network on it. Any claim about representation quality measured on that benchmark is confounded.
+2. Removing the shortcut **by construction** rather than by sampling is what makes the question answerable, and k=3 is the minimum sufficient order.
+3. With the shortcut gone, **pretraining shows a clear benefit** — the first unambiguous one in this project.
+4. **A small CNN still beats the pretrained transformer decisively** at this scale. That is an architectural effect, and it is the project's most useful negative result.
+5. Two measurement errors and one fold-leakage defect each produced a confident, plausible, wrong number before being caught. Each was caught by a check, not by inspection.
+
+**Recommendations for the next stage.**
+
+- **Hybrid local/long-range architectures** are now the best-motivated extension, and the motivation is measured rather than chosen from a list: a convnet beats the transformer by 0.21 AUROC on exactly the local motif structure a hybrid is meant to capture.
+- **Extend to the enhancer and DNA-methylation tasks** from the supervisors' prior work, which is where a contribution beyond re-implementation lies.
+- **Re-emit the label-scarcity curve with MCC.** Whether the AUROC gain converts into label efficiency is currently untested, because that curve records F1 only.
+- **Do not scale up first.** Nothing here is limited by compute in a way more steps would fix; the limits that bind are the benchmark's difficulty and what a 2-layer encoder trained on one chromosome can represent.
+
+### 6.8 Mapping of system functionalities to the module
+
+| Module topic | Where it appears |
+|---|---|
+| Self-supervised / masked language modelling | stage 1 pretraining, 15% masking with 80-10-10 |
+| Transformer architecture and attention | the ALBERT-style encoder, factorised embeddings, cross-layer parameter sharing |
+| Transfer learning and fine-tuning | stage 2, with a frozen-encoder probe as the ablation |
+| Model evaluation and experimental design | nested CV, per-fold LR selection on MCC, degenerate-fold detection, group-aware folds |
+| Baselines and controls | the 1D CNN and the 67-parameter composition regression |
+| Deployment and MLOps | Hugging Face model registry, one Docker image, GitHub Actions → ACR → Azure Web App |
+| Full-stack system engineering | FastAPI, PostgreSQL, Next.js, JWT sessions, role-based authorization |
+
+### 6.9 Individual project report
+
+> **To be added.** Replace this line with the report path before submission.
+
+### 6.10 References
+
+1. Yang, M. *et al.* (2022) Integrating convolution and self-attention improves language model of human genome for interpreting non-coding regions at base-resolution. *Nucleic Acids Research* **50**(14):e81. [doi:10.1093/nar/gkac326](https://doi.org/10.1093/nar/gkac326)
+2. Lan, Z. *et al.* (2020) ALBERT: A Lite BERT for Self-supervised Learning of Language Representations. *ICLR 2020.*
+3. Devlin, J. *et al.* (2019) BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding. *NAACL-HLT 2019.*
+4. Altschul, S.F. and Erikson, B.W. (1985) Significance of nucleotide sequence alignments: a method for random sequence permutation that preserves dinucleotide and codon usage. *Molecular Biology and Evolution* **2**(6):526–538.
+5. Dreos, R. *et al.* (2015) The Eukaryotic Promoter Database: expansion of EPDnew and new promoter analysis tools. *Nucleic Acids Research* **43**:D92–D96.
+
+---
+
+## SECTION 7 : MISCELLANEOUS
+
+### research — code, runs and result tables
+
+| Path | What it contains |
+| --- | --- |
+| [`research/src/logo/`](research/src/logo) | the model: tokeniser, encoder, heads, data pipeline, training loop, evaluation, the CNN baseline |
+| [`research/notebooks/LOGO_P8_Control_Center.ipynb`](research/notebooks/LOGO_P8_Control_Center.ipynb) | the fuller pipeline in one notebook, through to Hugging Face publication; assumes the repo is already checked out |
+| [`research/notebooks/LOGO_P8.ipynb`](research/notebooks/LOGO_P8.ipynb) | the self-bootstrapping Colab walkthrough: clones the repo itself, so it runs from the notebook URL alone |
+| [`research/scripts/`](research/scripts) | CLIs: pretrain, finetune, build the promoter dataset, run the baseline suite, analyse the MLM ceiling |
+| `research/runs/<run>/baseline_suite*.md` | every arm with F1, AUROC, AUPRC, Sn/Sp/Acc/MCC, degenerate-fold count and wall-clock, per negative-set construction |
+| `research/runs/<run>/scaling_decisions.json` | the documented scaling record the dashboard renders |
+
+### Documentation
+
+- [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md) — dashboard architecture, local setup, authorization model, chart conventions, and how to test a change.
+- [`research/README.md`](research/README.md) — the research half: fidelity, tokenisation, scaling decisions, and an honest status of every number.
+- `research/docs/P8_HANDBOOK.pdf` — the 52-page project handbook: the maths, the architecture traced through the code, the measurement protocol, and a chapter on each trap that produced a wrong number. Built from [`research/docs/handbook/`](research/docs/handbook) by `research/docs/build_pdf.py`.
+- [`DEPLOY.md`](DEPLOY.md) — the one-time Azure and ACR steps, and the exact deployment commands.
+
+### Data sources and licences
+
+Human reference genome hg19 (UCSC) and EPDnew promoter annotation are used under the terms on their own pages, for research and education only, with attribution. **Reference figures from Yang et al. 2022 are quoted for orientation and are not reproduced** — this model is trained on chromosome 22 at a fraction of the published scale, so its numbers are not comparable to the paper's and are never presented as such. Course-supplied briefing material is deliberately excluded from this repository because its copyright is not ours to grant.
+
+---
+
+**This project is part of the Practice Module of the MTech in Artificial Intelligence Systems, offered by [NUS-ISS](https://www.iss.nus.edu.sg "Institute of Systems Science, National University of Singapore"), in collaboration with the Department of Biomedical Informatics, Yong Loo Lin School of Medicine, NUS.**

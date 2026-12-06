@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChartColumn, Table2 } from "lucide-react";
-import { Card } from "@/components/ui";
+import { Card, Disclosure } from "@/components/ui";
 
 /* Chart plumbing shared by every plot in the app.
  *
@@ -144,7 +144,16 @@ export function ChartCard({
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-xs">{legend}</div>
       )}
       <div className="mt-4 flex-1">{showTable && table ? <div className="scroll-thin overflow-x-auto">{table}</div> : children}</div>
-      {note && <p className="mt-4 border-t border-line pt-3 text-xs leading-relaxed text-muted">{note}</p>}
+      {/* Chart notes are provenance and caveats -- needed, but not what the
+          reader came for. Folded away on screen so the chart is the chart;
+          print-open forces them back for the filed PDF. */}
+      {note && (
+        <div className="mt-4 border-t border-line pt-3">
+          <Disclosure summary="About these numbers" className="mt-0">
+            {note}
+          </Disclosure>
+        </div>
+      )}
     </Card>
   );
 }

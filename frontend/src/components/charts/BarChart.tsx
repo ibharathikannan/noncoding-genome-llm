@@ -84,6 +84,9 @@ export function GroupedBarChart({
               const error = s.errors?.[gi] ?? null;
               const color = SERIES_COLORS[si % SERIES_COLORS.length];
               const key = `${group}:${s.label}`;
+              // Past this fraction of the axis there is no room to the right
+              // of the bar for its label, so the label goes inside it.
+              const inside = value != null && value / upper > 0.58;
               if (value == null) {
                 return (
                   <div key={key} className="flex h-6 items-center text-[11px] text-muted">
@@ -124,7 +127,24 @@ export function GroupedBarChart({
                       <span className="absolute top-1/2 right-0 left-0 h-0.5 -translate-y-1/2 bg-ink/40" />
                     </span>
                   )}
-                  <span className="ml-2 text-xs font-medium whitespace-nowrap text-ink tabular-nums">
+                  {/* A long bar leaves no room to the right of it, so its
+                      label moves inside the bar's end rather than running off
+                      the plot. Inside, it sits on a surface-coloured chip
+                      rather than straight on the fill: white on the orange
+                      series is only 3.9:1, which fails small-text contrast,
+                      and ink-on-surface holds whatever colour the series is.
+                      The whisker extends past the bar end, so an inside label
+                      never collides with it. */}
+                  <span
+                    className={`pointer-events-none absolute text-xs font-medium whitespace-nowrap text-ink tabular-nums ${
+                      inside ? "rounded bg-surface/95 px-1.5 py-px ring-1 ring-line/70 ring-inset" : ""
+                    }`}
+                    style={
+                      inside
+                        ? { right: `calc(100% - ${pct(value)} + 0.375rem)` }
+                        : { left: `calc(${pct(value)} + 0.5rem)` }
+                    }
+                  >
                     {formatValue(value)}
                     {error != null && <span className="text-muted"> ± {formatValue(error)}</span>}
                     <span className="ml-1.5 text-muted">{s.label}</span>

@@ -1,53 +1,68 @@
 @import "tailwindcss";
 
 /* Theme tokens — restyle the whole app by changing these.
-   This app is dark-only: there is no light palette to keep in step, so the
-   tokens below are the single source of truth for colour. */
+   This app is light-only: there is no dark palette to keep in step, so the
+   tokens below are the single source of truth for colour. The one exception
+   is the sidebar, which is a dark navy column and therefore has its own ink,
+   muted and line tokens — see the `sidebar` block. */
 @theme {
-  /* Brand: cyan. Used for chrome (active nav, primary buttons, focus rings)
+  /* Brand: blue. Used for chrome (active nav, primary buttons, focus rings)
      and deliberately NOT for chart series, so a button never reads as data. */
-  --color-brand-200: #a5f3fc;
-  --color-brand-300: #67e8f9;
-  --color-brand-400: #22d3ee;
-  --color-brand-500: #06b6d4;
-  --color-brand-600: #0891b2;
-  --color-brand-700: #0e7490;
+  --color-brand-200: #bfdbfe;
+  --color-brand-300: #93c5fd;
+  --color-brand-400: #60a5fa;
+  --color-brand-500: #3b82f6;
+  --color-brand-600: #2563eb;
+  --color-brand-700: #1d4ed8;
 
   /* Surfaces. `canvas` is the page, `surface` a card, `raised` a nested panel
-     or table header, `sidebar` the fixed navigation column. */
-  --color-canvas: #0a0f1a;
-  --color-surface: #111826;
-  --color-raised: #182030;
-  --color-sidebar: #0c121e;
-  --color-sidebar-hover: #182030;
-  --color-sidebar-active: #1d2838;
-  --color-line: #1f2a3c;
+     or table header. The app is light; the sidebar is its own dark family
+     below, so canvas tokens must never be used inside the sidebar. */
+  --color-canvas: #f4f6fa;
+  --color-surface: #ffffff;
+  --color-raised: #f7f9fc;
+  --color-line: #e3e8f0;
 
-  /* Text. `muted` keeps >= 4.5:1 on both canvas and surface. */
-  --color-ink: #e8eef7;
-  --color-muted: #94a6bf;
+  /* Text on the light surfaces. Both clear 4.5:1 on #ffffff and on #f4f6fa
+     (muted 5.42:1 and 5.01:1; ink 17.28:1 and 15.98:1). */
+  --color-ink: #0f1b2d;
+  --color-muted: #5a6b84;
 
-  /* Chart series — the categorical slots, in fixed order, stepped for this
-     dark surface and validated (lightness band, chroma floor, adjacent CVD
-     separation >= 8, normal-vision >= 15, >= 3:1 contrast vs #111826).
+  /* The sidebar is a dark navy column on a light page, so it carries its own
+     ink and line tokens. Using --color-ink or --color-muted in there would be
+     dark-on-dark. Contrast against #16263f: ink 13.88:1, muted 7.09:1; against
+     the active row #24405f: 9.73:1 and 4.97:1. */
+  --color-sidebar: #16263f;
+  --color-sidebar-hover: #1e3450;
+  --color-sidebar-active: #24405f;
+  --color-sidebar-line: #27405e;
+  --color-sidebar-ink: #f1f5fb;
+  --color-sidebar-muted: #9fb3cd;
+
+  /* Chart series — the categorical slots, in fixed order, stepped for a LIGHT
+     surface and validated with the dataviz validator against #ffffff under
+     --pairs all, not merely adjacent pairs: lightness band, chroma floor, CVD
+     separation, normal-vision floor >= 15, >= 3:1 contrast vs surface.
      Assign by entity in this order; never cycle and never recolour on filter. */
-  --color-series-1: #338ced; /* blue   */
-  --color-series-2: #e76624; /* orange */
-  --color-series-3: #00a888; /* aqua   */
-  --color-series-4: #d28e05; /* yellow */
+  --color-series-1: #1b6ec2; /* blue    */
+  --color-series-2: #d2601a; /* orange  */
+  --color-series-3: #00806a; /* teal    */
+  --color-series-4: #b5179e; /* magenta */
 
   /* A published reference value is never a series: it is an annotation, drawn
-     as a dashed violet rule with its own label. */
-  --color-reference: #9887ef;
+     as a dashed violet rule with its own label. Checked in the same all-pairs
+     run as the four series above. */
+  --color-reference: #6d28d9;
 
   /* Status. Reserved for state, never reused as "series 5"; always shipped
-     with an icon and a text label, never colour alone. */
-  --color-good: #0aac23;
-  --color-warning: #d28e05;
-  --color-critical: #eb6263;
+     with an icon and a text label, never colour alone. Each clears 4.5:1 on
+     both light surfaces, so it is legible as text and not only as a fill. */
+  --color-good: #15803d;
+  --color-warning: #a16207;
+  --color-critical: #b91c1c;
 
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.3);
-  --shadow-pop: 0 10px 30px -8px rgb(0 0 0 / 0.65), 0 2px 6px rgb(0 0 0 / 0.4);
+  --shadow-card: 0 1px 2px rgb(15 27 45 / 0.06), 0 1px 3px rgb(15 27 45 / 0.08);
+  --shadow-pop: 0 10px 30px -8px rgb(15 27 45 / 0.18), 0 2px 6px rgb(15 27 45 / 0.08);
 
   --animate-fade-in: fade-in 0.2s ease-out both;
   --animate-fade-in-up: fade-in-up 0.25s ease-out both;
@@ -71,6 +86,17 @@
       transform: none;
     }
   }
+  /* The decorative helix on the signed-out panel. Translating by exactly one
+     half-period of the strand's sine (900 / 4 * 2 = 450) makes the loop seam
+     invisible. motion-safe: on the element keeps it off for reduced motion. */
+  @keyframes helix-drift {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(-450px);
+    }
+  }
   @keyframes pop-in {
     from {
       opacity: 0;
@@ -92,7 +118,7 @@ body {
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
@@ -114,16 +140,23 @@ body {
   color: var(--color-ink);
 }
 
-/* Slim scrollbars for the sidebar and scrollable tables. */
+/* Slim scrollbars for scrollable tables and panels on the light surfaces. */
 .scroll-thin {
   scrollbar-width: thin;
-  scrollbar-color: rgb(148 163 184 / 0.35) transparent;
+  scrollbar-color: rgb(90 107 132 / 0.35) transparent;
 }
 
 /* The app's PasswordInput has its own show/hide toggle; hide Edge's built-in one so it doesn't show twice. */
 input::-ms-reveal,
 input::-ms-clear {
   display: none;
+}
+
+/* The sidebar scrolls against navy, so the light-surface thumb above would be
+   invisible there. */
+.scroll-thin-dark {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(159 179 205 / 0.4) transparent;
 }
 
 /* The scaling-decisions page is meant to be printed and filed: the supervisor's
@@ -153,5 +186,11 @@ input::-ms-clear {
 
   .print-break-inside-avoid {
     break-inside: avoid;
+  }
+
+  /* <Disclosure> opens itself on beforeprint; here we only drop the twisty,
+     which is a screen control and means nothing on paper. */
+  .print-open > summary {
+    display: none !important;
   }
 }

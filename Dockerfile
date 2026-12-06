@@ -11,7 +11,8 @@ RUN npm ci
 COPY frontend/ ./
 # Rewrites are resolved at build time: /api/* -> the FastAPI process in this same container.
 ENV BACKEND_URL=http://127.0.0.1:8000 \
-    NEXT_PUBLIC_APP_NAME=p8-dashboard
+    NEXT_PUBLIC_APP_NAME="Interpretation of non-coding genome using deep learning and large language model (LLM)" \
+    NEXT_PUBLIC_APP_NAME_SHORT="Non-coding genome LLM"
 RUN npm run build
 
 # ---- Stage 2: Python runtime + the built frontend ----
@@ -45,10 +46,13 @@ COPY backend/schema.sql backend/schema.sql
 # rest: genome data, checkpoints and a venv with the CUDA torch in it).
 COPY research/src/logo logo
 ENV PYTHONPATH=/app:/app/backend
-# Training artefacts are NOT baked in: mount the run directory and point
-# P8_RUNS_DIR at the mount (see DEPLOY.md). Default keeps the app usable with
-# an empty-state runs list when nothing is mounted.
+# Run *metadata* is baked in -- the JSON the dashboard reads, about 0.6 MB, so
+# the research pages have something to render on a platform with no volume to
+# mount. Checkpoints, genome data and logs are not here: .dockerignore keeps
+# them out. To serve a different set of runs, mount them and override
+# P8_RUNS_DIR (see DEPLOY.md); the mount wins over what is baked in.
 ENV P8_RUNS_DIR=/app/runs
+COPY research/runs /app/runs
 # The classifier is pulled from Hugging Face at start-up into this cache, which
 # must be writable by appuser. No model weights are baked into the image.
 ENV HF_HOME=/app/.cache/huggingface

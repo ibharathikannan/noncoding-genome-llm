@@ -2,7 +2,8 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { GitCompareArrows } from "lucide-react";
+import { Boxes, Dices, GitCompareArrows, Layers3, Snowflake, TrendingUp, Waves } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { GroupedBarChart } from "@/components/charts/BarChart";
 import { ChartCard, LegendSwatch, REFERENCE_COLOR, SERIES_COLORS, dataTableClass } from "@/components/charts/shared";
 import { RequirePermission } from "@/components/RequirePermission";
@@ -13,6 +14,7 @@ import {
   DefinitionList,
   EmptyState,
   PageHeader,
+  Takeaway,
   PageLoader,
   Select,
   Stat,
@@ -24,10 +26,38 @@ import type { PretrainedVsRandom } from "@/lib/types";
 import { p8Service } from "@/services/p8";
 
 /** The arms `finetune.py --compare-random` writes, in the order they are shown. */
+/** One glyph per arm, so the stat row is scannable without reading labels. */
+const ARM_ICONS: Record<string, LucideIcon> = {
+  pretrained: Layers3,
+  random_init: Dices,
+  pretrained_frozen: Snowflake,
+  cnn_1d: Waves,
+  composition: Boxes,
+};
+
 const ARMS = [
   { key: "pretrained", label: "Pretrained encoder" },
   { key: "random_init", label: "Random init" },
+  { key: "pretrained_frozen", label: "Pretrained, frozen" },
+  { key: "cnn_1d", label: "1D CNN (scratch)" },
+  { key: "composition", label: "Composition only" },
 ] as const;
+
+/** The two arms the headline gain is the difference between.
+ *
+ * The verdict's spread must be pooled over exactly these, not over every arm
+ * the file happens to carry: a noisy control that is not part of the subtraction
+ * would widen the spread and make the gain look less measurable than it is.
+ *
+ * These are also the only two the chart draws. A five-hue categorical palette
+ * on this one surface does not separate safely -- stepping a fifth slot in put
+ * the orange/yellow pair at ΔE 9.8 for normal vision, under the 15 floor, so
+ * two readers of the chart could not reliably tell two arms apart. The other
+ * three arms are carried by the stat tiles and the table below the chart, where
+ * identity is text rather than colour and nothing has to be distinguished by
+ * hue at all.
+ */
+const GAIN_ARMS = ["pretrained", "random_init"] as const;
 
 /** Metrics the aggregate block carries, in the order the page shows them. */
 const METRICS = [
@@ -55,9 +85,9 @@ function Comparison() {
   return (
     <>
       <PageHeader
-        eyebrow="Phase-3 exit test"
+        eyebrow="Downstream benchmark"
         title="Pretrained vs random init"
-        description="Does pretraining actually help on the downstream task? The comparison is cross-validated and run with an identically shaped randomly initialised model as the control."
+        description="Does pretraining help downstream? Every arm is cross-validated on identical folds."
         actions={
           runs.data.length > 1 && (
             <Select
@@ -136,7 +166,7 @@ function readVerdict(data: PretrainedVsRandom): Verdict {
   const gain = data.f1_gain;
   if (gain == null) return { kind: "none", spread: null, hint: "Needs both arms in the result file." };
 
-  const stds = ARMS.map((arm) => data.arms[arm.key]?.aggregate.f1?.std).filter(
+  const stds = GAIN_ARMS.map((key) => data.arms[key]?.aggregate.f1?.std).filter(
     (s): s is number => s != null,
   );
   const spread = stds.length ? Math.sqrt(stds.reduce((sum, s) => sum + s * s, 0) / stds.length) : null;
@@ -160,6 +190,7 @@ function readVerdict(data: PretrainedVsRandom): Verdict {
 
 function Results({ data }: { data: PretrainedVsRandom }) {
   const presentArms = ARMS.filter((arm) => data.arms[arm.key]);
+  const chartArms = presentArms.filter((arm) => (GAIN_ARMS as readonly string[]).includes(arm.key));
   const metrics = METRICS.filter((metric) => presentArms.some((arm) => data.arms[arm.key]?.aggregate[metric.key]));
   const folds = presentArms.map((arm) => data.arms[arm.key]?.fold_count ?? 0).find((n) => n > 0);
   // A positive gain is not automatically a result. The fold-to-fold spread is
@@ -173,6 +204,7 @@ function Results({ data }: { data: PretrainedVsRandom }) {
       <Card className="grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           label="F1 gain from pretraining"
+          icon={TrendingUp}
           value={formatDelta(data.f1_gain, 4)}
           tone={verdict.kind === "clear" ? "brand" : "ink"}
           hint={verdict.hint}
@@ -180,6 +212,7 @@ function Results({ data }: { data: PretrainedVsRandom }) {
         {presentArms.map((arm) => (
           <Stat
             key={arm.key}
+            icon={ARM_ICONS[arm.key]}
             label={`${arm.label} F1`}
             value={formatMetric(data.arms[arm.key]?.aggregate.f1?.mean)}
             hint={
@@ -191,6 +224,7 @@ function Results({ data }: { data: PretrainedVsRandom }) {
         ))}
         <Stat
           label="Cross-validation"
+          icon={GitCompareArrows}
           value={folds ? `${folds} folds` : "—"}
           hint={
             <>
@@ -200,62 +234,82 @@ function Results({ data }: { data: PretrainedVsRandom }) {
         />
       </Card>
 
-      {data.f1_gain != null && (
-        <Alert tone={verdict.kind === "clear" ? "success" : "warning"}>
-          {verdict.kind === "clear" ? (
-            <>
-              Pretraining is worth <strong>{formatDelta(data.f1_gain, 4)}</strong> F1 over an identically shaped
-              randomly initialised model, which is larger than the {formatMetric(verdict.spread, 4)} spread between
-              folds. For scale, Supplementary Table S7 reports{" "}
-              {formatDelta(
-                (data.reference_promoter_f1["TATA+"]?.pretrain_2ep ?? 0) -
-                  (data.reference_promoter_f1["TATA+"]?.random_init ?? 0),
-                3,
-              )}{" "}
-              at 2 epochs on TATA+ at full scale — a different task size and a vastly larger pretraining corpus, so
-              this is orientation rather than a like-for-like comparison.
-            </>
-          ) : verdict.kind === "noise" ? (
-            <>
-              <strong>This is not a win, and the page will not call it one.</strong> Pretraining is ahead by{" "}
-              <strong>{formatDelta(data.f1_gain, 4)}</strong> F1, but the folds themselves vary by{" "}
-              {formatMetric(verdict.spread, 4)}. An effect smaller than its own measurement noise is not
-              distinguishable from no effect at this fold count, whichever way it points. Either arm could come out
-              ahead on a different split.
-              <br />
-              <br />
-              Worth knowing: the paper&apos;s own gains on its two larger label sets are{" "}
-              {formatDelta(
-                (data.reference_promoter_f1["TATA-"]?.pretrain_32ep ?? 0) -
-                  (data.reference_promoter_f1["TATA-"]?.random_init ?? 0),
-                3,
-              )}{" "}
-              and{" "}
-              {formatDelta(
-                (data.reference_promoter_f1["BOTH"]?.pretrain_32ep ?? 0) -
-                  (data.reference_promoter_f1["BOTH"]?.random_init ?? 0),
-                3,
-              )}{" "}
-              F1 — the same order as this. The large gain the paper reports is on TATA+, its smallest set. So a
-              small gain here is consistent with the published result rather than at odds with it; what this run has
-              not done is reach the label-scarce regime where the effect is supposed to appear.
-            </>
-          ) : (
-            <>
-              Pretraining did not help here ({formatDelta(data.f1_gain, 4)} F1). Before reading that as a finding,
-              check the obvious causes: enough pretraining steps, the checkpoint&apos;s k matching this task&apos;s k,
-              the encoder weights actually loading, and the task being learnable at all.
-            </>
-          )}
-        </Alert>
-      )}
+      {data.f1_gain != null &&
+        (verdict.kind === "clear" ? (
+          <Takeaway
+            tone="good"
+            label="Pretraining helped"
+            details={
+              <p>
+                For scale, Supplementary Table S7 reports{" "}
+                {formatDelta(
+                  (data.reference_promoter_f1["TATA+"]?.pretrain_2ep ?? 0) -
+                    (data.reference_promoter_f1["TATA+"]?.random_init ?? 0),
+                  3,
+                )}{" "}
+                at 2 epochs on TATA+ at full scale — a different task size and a vastly larger pretraining corpus,
+                so that is orientation rather than a like-for-like comparison.
+              </p>
+            }
+          >
+            Pretraining is worth <strong>{formatDelta(data.f1_gain, 4)}</strong> F1 over an identically shaped
+            randomly initialised model — larger than the {formatMetric(verdict.spread, 4)} spread between folds.
+          </Takeaway>
+        ) : verdict.kind === "noise" ? (
+          <Takeaway
+            tone="warning"
+            label="Not a win, and this page will not call it one"
+            details={
+              <>
+                <p>
+                  An effect smaller than its own measurement noise is not distinguishable from no effect at this
+                  fold count, whichever way it points. Either arm could come out ahead on a different split.
+                </p>
+                <p>
+                  Worth knowing: the paper&apos;s own gains on its two larger label sets are{" "}
+                  {formatDelta(
+                    (data.reference_promoter_f1["TATA-"]?.pretrain_32ep ?? 0) -
+                      (data.reference_promoter_f1["TATA-"]?.random_init ?? 0),
+                    3,
+                  )}{" "}
+                  and{" "}
+                  {formatDelta(
+                    (data.reference_promoter_f1["BOTH"]?.pretrain_32ep ?? 0) -
+                      (data.reference_promoter_f1["BOTH"]?.random_init ?? 0),
+                    3,
+                  )}{" "}
+                  F1 — the same order as this. The large gain the paper reports is on TATA+, its smallest set. So a
+                  small gain here is consistent with the published result rather than at odds with it; what this run
+                  has not done is reach the label-scarce regime where the effect is supposed to appear.
+                </p>
+              </>
+            }
+          >
+            Pretraining is ahead by <strong>{formatDelta(data.f1_gain, 4)}</strong> F1, but the folds themselves
+            vary by {formatMetric(verdict.spread, 4)}. The gain is smaller than the noise.
+          </Takeaway>
+        ) : (
+          <Takeaway
+            tone="warning"
+            label="Pretraining did not help"
+            details={
+              <p>
+                Before reading that as a finding, check the obvious causes: enough pretraining steps, the
+                checkpoint&apos;s k matching this task&apos;s k, the encoder weights actually loading, and the task
+                being learnable at all.
+              </p>
+            }
+          >
+            The pretrained arm is behind by {formatDelta(data.f1_gain, 4)} F1 on this run.
+          </Takeaway>
+        ))}
 
       <ChartCard
-        title="Cross-validated metrics, both arms"
-        description="Mean across folds, with whiskers at ± one standard deviation. Bars start at zero; every metric on this axis runs 0–1."
+        title="Cross-validated metrics, pretrained vs random init"
+        description="Mean across folds, with whiskers at ± one standard deviation. Bars start at zero; every metric on this axis runs 0–1. The chart draws the two arms the gain is measured between; the table carries every arm in the file."
         legend={
           <>
-            {presentArms.map((arm, i) => (
+            {chartArms.map((arm, i) => (
               <LegendSwatch key={arm.key} color={SERIES_COLORS[i]}>
                 {arm.label}
               </LegendSwatch>
@@ -318,7 +372,7 @@ function Results({ data }: { data: PretrainedVsRandom }) {
               ? { value: data.reference_promoter_f1["TATA+"].pretrain_32ep, label: "S7 TATA+ 32ep" }
               : undefined
           }
-          series={presentArms.map((arm) => ({
+          series={chartArms.map((arm) => ({
             label: arm.label,
             values: metrics.map((m) => data.arms[arm.key]?.aggregate[m.key]?.mean ?? null),
             errors: metrics.map((m) => data.arms[arm.key]?.aggregate[m.key]?.std ?? null),

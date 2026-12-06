@@ -218,7 +218,11 @@ class P8Service:
                 aggregate[metric] = ComparisonAggregate(
                     mean=mean, std=std or 0.0, n_folds=_as_int(stats.get("n_folds"))
                 )
-            folds = arm.get("folds")
+            # `cross_validate` writes the list under "per_fold"; "folds" is
+            # accepted too so an older hand-written file still reports a count.
+            folds = arm.get("per_fold")
+            if not isinstance(folds, list):
+                folds = arm.get("folds")
             arms[str(arm_name)] = ComparisonArm(
                 aggregate=aggregate, fold_count=len(folds) if isinstance(folds, list) else 0
             )

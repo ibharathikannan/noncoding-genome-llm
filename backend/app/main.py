@@ -75,6 +75,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         return {"status": "ok"}
 
+    @app.get("/api/meta", tags=["health"])
+    async def meta() -> dict[str, object]:
+        """Public, unauthenticated: what the signed-out pages need to render.
+
+        The sign-in page offers a "create an account" link, which is a dead end
+        when self-registration is off -- POST /api/auth/register answers 403.
+        The frontend cannot know that without asking, so it asks here.
+        """
+        return {
+            "app_name": settings.app_name,
+            "allow_registration": settings.allow_registration,
+        }
+
     # Register new modules here.
     app.include_router(auth.router)
     app.include_router(users.router)

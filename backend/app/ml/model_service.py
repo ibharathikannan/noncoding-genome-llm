@@ -73,6 +73,17 @@ def _resolve_weights(settings: Settings) -> tuple[Path | None, str | None, str |
                 revision=settings.hf_revision or None,
                 token=settings.hf_token or None,
             )
+            # The weights are safetensors -- tensors and nothing else -- so the
+            # label names, k and the validation figures live in a separate
+            # file. Fetch it here rather than assuming it is already beside the
+            # weights: hf_hub_download places one file per call into the
+            # snapshot, so without this the snapshot holds the weights alone.
+            hf_hub_download(
+                repo_id=settings.hf_repo_id,
+                filename=settings.hf_config_filename,
+                revision=settings.hf_revision or None,
+                token=settings.hf_token or None,
+            )
             revision = settings.hf_revision
             if not revision:
                 try:
