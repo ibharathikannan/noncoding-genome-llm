@@ -47,6 +47,24 @@ Planned as two parts. **Part A** demonstrates the dashboard: the documented scal
 
 ## SECTION 5 : USER GUIDE
 
+### [ 0 ] Review it without installing anything
+
+Nothing below is needed to assess the work. Three things are already running:
+
+| | Where | What it shows |
+| :-- | :-- | :-- |
+| **Live dashboard** | <https://noncoding-genome-llm.azurewebsites.net> | every result in this report, rendered from the run files, plus live scoring of a DNA sequence |
+| **Executed notebook** | [`research/notebooks/LOGO_P8_Control_Center.ipynb`](research/notebooks/LOGO_P8_Control_Center.ipynb) | the whole pipeline with its outputs and figures saved — data, architecture audit, pretraining curves, the five-arm comparison, classifier diagnostics, and the Hugging Face round-trip |
+| **Published model** | <https://huggingface.co/Bharathikannan/logo> | the weights the live dashboard serves, with a model card stating what the model is not |
+
+Sign-in for the dashboard is by invitation; the credentials were sent with the
+review request. Self-registration is off.
+
+The second notebook, [`LOGO_P8.ipynb`](research/notebooks/LOGO_P8.ipynb),
+clones this repository itself and runs from the notebook URL alone, for
+anyone who would rather execute the pipeline than read it. It trains from
+scratch and needs a GPU session.
+
 ### [ 1 ] Run the dashboard on your own machine
 
 You need **Python 3.12+**, **Node.js 22+**, and a PostgreSQL you can reach.
