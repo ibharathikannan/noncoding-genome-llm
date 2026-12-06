@@ -1,4 +1,4 @@
-# 22. Five traps, and how each was caught
+# 22. Six traps, and how each was caught
 
 This is the most useful chapter in the handbook, and the only one written
 entirely from things that went wrong here. Every trap below produced a
@@ -182,9 +182,60 @@ deleting a wrong number also deletes the evidence that it was wrong.
 
 ---
 
-## 22.6 What the five have in common
+## 22.6 Trap 6 — the seed that did not make the run reproducible
 
-None of these was caught by a test failing. Four were caught by someone asking a
+Adding the paper's Conv1D module (§20.4) to the baseline suite produced an
+arm that scored AUROC **0.6460** against the no-conv arm's **0.6673**. Read
+straight off the table, the paper's own module makes the model worse.
+
+What made that reading collapse was comparing the new run against the previous
+one, arm by arm — the same dataset, the same checkpoint, the same seed:
+
+| Arm | Previous run | New run | Δ |
+|---|---:|---:|---:|
+| 1D CNN (scratch) | 0.8960 | 0.8960 | identical |
+| LOGO (pretrained, frozen) | 0.5948 | 0.5948 | identical |
+| Composition only | 0.5000 | 0.5000 | identical |
+| LOGO (random init) | 0.5231 | 0.5363 | +0.0132 |
+| LOGO (pretrained, full FT) | 0.6873 | 0.6673 | **−0.0200** |
+
+Three arms reproduce bit-for-bit, which rules out the obvious explanation that
+the new code shifted the data or the folds. The two that moved are exactly the
+two that backpropagate through attention.
+
+`set_seed` seeds Python, NumPy and Torch, including CUDA. It does **not** call
+`torch.use_deterministic_algorithms(True)`, and several CUDA kernels — among
+them the backward pass of scaled dot-product attention — accumulate in a
+non-deterministic order. Seeding makes the *initial weights* and the *fold
+assignment* reproducible, which is what it looks like it is for, and leaves the
+*gradients* free to differ in the last bits. Those differences compound: the
+per-fold learning-rate selection then sometimes picks `3e-04` where it
+previously picked `1e-04`, and an outer fold scored with a different learning
+rate is a different experiment.
+
+So the no-conv arm's own run-to-run swing is 0.0200, and the Conv1D effect
+being measured is 0.0213. **The effect is the size of the noise**, and no
+conclusion — helps, hurts, or neither — is available from single runs.
+
+The label-scarcity curve makes the point sharper by disagreeing: Conv1D is
+ahead on F1 at 5 of 5 budgets, by +0.0104 to +0.0826. Two measurements of the
+same comparison, pointing opposite ways, is what an effect below the noise
+floor looks like.
+
+**The fix is not a determinism flag.** Forcing deterministic kernels would make
+one run repeatable without making it representative — the number would be
+stable and still be one draw from a distribution nobody had measured.
+`scripts/multiseed_conv_ablation.py` repeats the two arms across seeds and
+reports each arm's spread beside the difference, so the comparison states
+whether it has the power to say anything at all.
+
+The question that caught it: **has this configuration ever been run twice?**
+
+---
+
+## 22.7 What the six have in common
+
+None of these was caught by a test failing. Five were caught by someone asking a
 question that the code was not set up to answer:
 
 | Trap | The question that caught it |
@@ -194,6 +245,7 @@ question that the code was not set up to answer:
 | 3 | Has this guard ever fired? |
 | 4 | How hard is this task without a model? |
 | 5 | Do the saved weights score what the file claims? |
+| 6 | Has this configuration ever been run twice? |
 
 Each question is cheap. Each took minutes to answer once asked. The expensive
 part was not knowing to ask — which is why they are written down here, as a

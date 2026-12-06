@@ -395,12 +395,14 @@ makes it visible, and it is reportable precisely as a negative.
 | 1000 | 0.6667 | 0.7498 ± 0.0221 | 0.6667 ± 0.0000 | 0.6271 ± 0.0364 | 0.6421 ± 0.0453 |
 | 1490 | 0.6667 | 0.7713 ± 0.0248 | 0.6667 ± 0.0000 | 0.6117 ± 0.0420 | 0.6415 ± 0.0312 |
 
-`run_baseline_suite.py` prints a **Pretrain Gain vs Random** column beside this
-table, and on this dataset every entry in it is negative. **Do not quote it.**
-The random-init arm reads exactly `0.6667 ± 0.0000` at four of the five
-budgets — the all-positive constant again — so the column is differencing
-against a function that does not depend on its input. It measures nothing about
-pretraining.
+`run_baseline_suite.py` used to print a **Pretrain Gain vs Random** column
+beside this table, and on this dataset every entry in it was negative. It has
+since been removed from the suite, and the reason is worth keeping: the
+random-init arm reads exactly `0.6667 ± 0.0000` at four of the five budgets —
+the all-positive constant again — so the column was differencing against a
+function that does not depend on its input. It measured nothing about
+pretraining, and a negative number that looks like a finding is worse than no
+number at all. **If you meet it in an older run file, do not quote it.**
 
 The honest reading of this table is narrower: only the 1D CNN rises with the
 label budget, from 0.6264 at n=100 to 0.7713 at n=1,490. Every transformer arm
