@@ -22,11 +22,18 @@ jobs:
         password: ${{ secrets.ACR_PASSWORD }}
 
     # 3. Build the Docker Image and push it to your registry
+    #
+    # The repository name must match the image the Web App is configured to
+    # run. It did not: this built p8-dashboard:latest while the Web App runs
+    # noncoding-genome-llm:latest, so every CI build pushed to a repository
+    # nothing deployed from, and the running image went stale without any
+    # failure anywhere -- green builds, unchanged app.
     - name: Build and Push Docker Image
       run: |
-        docker build -t mlprojectdocker.azurecr.io/p8-dashboard:latest .
-        docker push mlprojectdocker.azurecr.io/p8-dashboard:latest
+        docker build -t mlprojectdocker.azurecr.io/noncoding-genome-llm:latest .
+        docker push mlprojectdocker.azurecr.io/noncoding-genome-llm:latest
 
     # NOTE: Continuous Deployment is an ACR webhook on the Web App, created once
-    # by hand (see DEPLOY.md). It fires on a push of p8-dashboard:latest and
-    # restarts the Web App on the new image -- no extra GitHub secrets needed.
+    # by hand (see DEPLOY.md). It fires on a push of
+    # noncoding-genome-llm:latest and restarts the Web App on the new image --
+    # no extra GitHub secrets needed.

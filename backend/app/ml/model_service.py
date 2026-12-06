@@ -47,6 +47,33 @@ def info() -> dict[str, Any]:
     return dict(_INFO)
 
 
+def _config_from_meta(config_cls, published: dict):
+    """Build a LogoConfig from a published config, tolerating version drift.
+
+    The image carries a copy of research/src/logo, so the container's
+    LogoConfig can lag the one a model was exported with. A field added
+    upstream -- conv_kernel_sizes was the first -- then made this a
+    TypeError, and the model simply failed to load with a message that
+    named the keyword but not the cause.
+
+    Unknown fields are dropped and logged rather than raised on. A field
+    this code does not know about is one it cannot act on anyway, so the
+    model it builds is the one this version of the package can express.
+    Fields that are genuinely required will surface as a state_dict
+    mismatch at load_state_dict, which is a loud and accurate failure.
+    """
+    import dataclasses
+
+    known = {f.name for f in dataclasses.fields(config_cls)}
+    extra = sorted(set(published) - known)
+    if extra:
+        logger.warning(
+            "published config has fields this build does not know: %s "
+            "-- ignoring them; rebuild the image from the current "
+            "research/src/logo if the model needs them", ", ".join(extra))
+    return config_cls(**{k: v for k, v in published.items() if k in known})
+
+
 def _ensure_logo_importable(settings: Settings) -> None:
     """Put the training project's package on the path if it is not already."""
     try:
@@ -138,7 +165,7 @@ def load(settings: Settings):
                 state = blob["model_state_dict"]
                 meta = {k: v for k, v in blob.items() if k != "model_state_dict"}
 
-            config = LogoConfig(**meta["config"])
+            config = _config_from_meta(LogoConfig, meta["config"])
             tokenizer = KmerTokenizer(meta["kmer"])
             model = LogoForSequenceClassification(
                 config, tokenizer.vocab_size,

@@ -109,6 +109,19 @@ New repository secret), named exactly `ACR_USERNAME` and `ACR_PASSWORD`.
 
 #### 2. The Web App
 
+> !!**The image name in the workflow must equal the image the Web App runs.**
+> These drifted apart on the live deployment: `.github/workflows/cicd.yaml`
+> built `p8-dashboard:latest` while the Web App was created against
+> `noncoding-genome-llm:latest`. Nothing failed. CI stayed green, the push
+> succeeded, and the running container simply never changed -- for long enough
+> that it predated a field added to `LogoConfig`, and the model then failed to
+> load with `unexpected keyword argument 'conv_kernel_sizes'`, which names the
+> symptom and not the cause. Check the two agree:
+>
+> ```powershell
+> az webapp config container show --resource-group <rg> --name <app> --query "[?name=='DOCKER_CUSTOM_IMAGE_NAME'].value" -o tsv
+> ```
+
 Create a Web App for Containers pointing at the image. Pick your own app name;
 `p8-dashboard-g13` is used below.
 
