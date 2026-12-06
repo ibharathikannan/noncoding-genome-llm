@@ -22,6 +22,31 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _az(args):
+    r = subprocess.run(["az", *args], capture_output=True, text=True,
+                       shell=(os.name == "nt"))
+    return r.stdout if r.returncode == 0 else None
+
+
+def _find_subscription(resource_group: str, app_name: str):
+    """Which subscription actually holds the app.
+
+    The CLI's default subscription is not necessarily the one with the app --
+    this account has two both named "Azure for Students", and setting app
+    settings against the wrong one fails with AuthorizationFailed, which reads
+    like a permissions problem rather than a wrong-subscription problem.
+    """
+    out = _az(["account", "list", "--query", "[].id", "-o", "json"])
+    if not out:
+        return None
+    for sub in json.loads(out):
+        if _az(["webapp", "show", "--subscription", sub,
+                "--resource-group", resource_group, "--name", app_name,
+                "--query", "name", "-o", "tsv"]):
+            return sub
+    return None
+
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -29,6 +54,9 @@ def parse_args(argv=None):
     p.add_argument("--repo-id", default="Bharathikannan/logo")
     p.add_argument("--resource-group", default="mlprojectdocker")
     p.add_argument("--app-name", default="noncoding-genome-llm")
+    p.add_argument("--subscription", default=None,
+                   help="Azure subscription id. Default: whichever one actually "
+                        "holds the app, found by searching, not the CLI default.")
     p.add_argument("--no-azure", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     return p.parse_args(argv)
@@ -76,6 +104,12 @@ def main(argv=None) -> int:
         print("\n--no-azure: the Web App still serves the previous revision.")
         return 0
 
+    sub = a.subscription or _find_subscription(a.resource_group, a.app_name)
+    if sub is None:
+        print(f"could not find {a.app_name} in any subscription you can see; "
+              f"the model IS published at {sha[:7]}", file=sys.stderr)
+        return 1
+
     settings = [
         f"HF_REPO_ID={a.repo_id}",
         "HF_CLASSIFIER_FILENAME=classifier.safetensors",
@@ -84,6 +118,7 @@ def main(argv=None) -> int:
         "SKIP_MODEL_LOAD=false",
     ]
     cmd = ["az", "webapp", "config", "appsettings", "set",
+           "--subscription", sub,
            "--resource-group", a.resource_group, "--name", a.app_name,
            "--settings", *settings, "-o", "none"]
     print("\naz webapp config appsettings set ...")
