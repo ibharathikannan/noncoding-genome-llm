@@ -350,32 +350,23 @@ benchmark is measuring what you think — that took the composition baseline of
 
 ---
 
-# Appendix G · The notebooks
+# Appendix G · The notebook
 
-Two Jupyter notebooks live in `notebooks/`. They are not an alternative to the
-scripts — the scripts are what produced every number in this handbook — but
-they are how the pipeline is best *shown*, to a supervisor or to yourself.
+One Jupyter notebook lives in `notebooks/`. It is not an alternative to the
+scripts — the scripts are what produced every number in this handbook — but it
+is how the pipeline is best *shown*, to a supervisor or to yourself.
 
-### `LOGO_P8.ipynb` — the working notebook
-
-Thirty cells, written to be read top to bottom by someone who has not seen the
-code. It follows the order of Parts II–IV of this handbook: environment and
-GPU check, fetch the code, tokenisation and the Text S1 ambiguity, the
-architecture audit against Table S1, the corpus and how much one pass costs,
-masking, stage 1, then the stage-2 comparison.
-
-Its most interesting section is 7, *"What does masked-token accuracy on a
-genome actually measure?"* — the notebook form of §16.4. It builds the
-local-context frequency table directly and puts the model's accuracy beside
-it, which makes the 0.154-against-0.894 gap something you can look at rather
-than something you are told. Section 9 then reproduces the paper's Tables S7
-and S8 and argues from them that a one-GPU study is the right scope, which is
-the scoping argument of chapter 2 with the numbers in front of it.
+An earlier second notebook, `LOGO_P8.ipynb`, was a self-bootstrapping Colab
+walkthrough that cloned the repository itself. It was deleted: it duplicated
+the pipeline below, was committed without outputs, and was a second artifact to
+keep in step with the code. Its analysis of what masked-token accuracy actually
+measures survives as §16.4; its scoping argument from Tables S7 and S8 survives
+as chapter 2. `git log` still has the notebook if it is ever wanted back.
 
 ### `LOGO_P8_Control_Center.ipynb` — the operational notebook
 
-Thirty-nine cells, and a different purpose: one place to configure, run and
-publish everything. A single master-configuration cell (§1.2) sets the run
+One place to configure, run and publish everything, committed with its outputs
+so it can be read without being run. A single master-configuration cell (§1.2) sets the run
 identity, and every later cell reads from it. It then walks data download and
 EDA, the tokeniser and architecture audit, stage 1 with its curves, the MLM
 ceiling analysis, the controlled comparison, the deployable classifier with
@@ -388,10 +379,12 @@ Three details are worth copying into any project of this shape:
   `research/` whether the kernel began in `research/notebooks/`, `research/`,
   or the repository root. Notebooks that assume a working directory break on
   every other machine.
-- **Publishing is behind a flag that defaults to off.** `UPLOAD_TO_HF = False`
-  and `TEST_HF_DOWNLOAD = False`. Nothing leaves the machine until someone
-  edits a line, which is the correct default for a cell that publishes
-  publicly and needs a personal token.
+- **Publishing is behind a flag that defaults to off.** `UPLOAD_TO_HF = False`.
+  Nothing leaves the machine until someone edits a line, which is the correct
+  default for a cell that publishes publicly and needs a personal token.
+  (`TEST_HF_DOWNLOAD` is on in the committed run: downloading the published
+  model back is a read, and it is the only check that the artifact a reviewer
+  would fetch actually loads.)
 - **The exporter is called, not reimplemented.** §9.1 runs
   `scripts/export_for_hf.py` rather than rebuilding the export inline, so the
   published artifact is byte-identical to the one the command line produces.

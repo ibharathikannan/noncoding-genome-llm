@@ -4,6 +4,5 @@ pytest>=8.0
 # scripts/run_baseline_suite.py: the composition-only control arm
 scikit-learn>=1.4
 
-# notebooks/LOGO_P8.ipynb only (Colab already has these)
+# notebooks/LOGO_P8_Control_Center.ipynb only (Colab already has these)
 matplotlib>=3.8
-nbformat>=5.10

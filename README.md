@@ -16,9 +16,9 @@
 
 Most of the human genome does not code for protein, and interpreting it is limited by how little of it is labelled. Language-model approaches such as LOGO answer that directly: masked-token prediction needs no annotation, so pretraining can use the whole genome and only the fine-tuning step needs labels. The published work demonstrates this on promoter identification and related tasks.
 
-This project reproduces the architecture faithfully, scales the training honestly, and then asks a question the original does not: **how much of the benchmark score is the language model, and how much is base composition?**
+This project reproduces the pretraining architecture to within 0.11% of the published parameter counts, scales the training honestly, and then asks a question the original does not: **how much of the benchmark score is the language model, and how much is base composition?**
 
-- **Architecture.** Rebuilt from the paper and its supplement, and checked against Supplementary Table S1 at four values of *k*: parameter counts match to within **0.11%**, with a constant −1,032 offset that does not grow with vocabulary size — so every vocabulary-scaled tensor is exactly right. Supplementary Text S1's worked example settles the tokenisation ambiguity (k-mers are non-overlapping within a set), which matters because reading it the other way lets neighbouring tokens leak the masked answer.
+- **Architecture.** Rebuilt from the paper and its supplement, and checked against Supplementary Table S1 at four values of *k*: parameter counts match to within **0.11%**, with a constant −1,032 offset that does not grow with vocabulary size — so every vocabulary-scaled tensor is exactly right. Supplementary Text S1's worked example settles the tokenisation ambiguity (k-mers are non-overlapping within a set), which matters because reading it the other way lets neighbouring tokens leak the masked answer. Table S1 covers the *pretraining* model only; the multi-scale Conv1D module the paper adds to its **downstream** models (Supplementary Text S2 and S7, kernels 2/3/5 before the Transformer) is described in prose with no parameter table, so a count-based check could not detect its absence. It was missing from the first round of benchmarks and has since been implemented and added to the baseline suite as a fifth arm — see [research/docs/architecture](research/docs/architecture).
 - **Scaling.** 4×V100 32GB → one RTX 5060 8GB; effective batch 2,048 → 48; full hg19 → chromosome 22; TensorFlow → PyTorch. Every reduction is recorded against the published setting with its reason, on a page built to be printed and filed.
 - **Controls.** Five arms on identical folds — a 1D CNN trained from scratch, LOGO at random init, a frozen-encoder linear probe, full fine-tuning, and a **67-parameter logistic regression on GC content, CpG density and 3-mer frequencies** — under nested cross-validation with per-fold learning-rate selection and automatic detection of folds that collapsed to one class.
 - **The finding.** On the benchmark as the paper's Supplementary Text S2 constructs it, **no arm clearly beats the 67-parameter regression**: the task is largely separable on base composition. Building negatives by a **k-mer-preserving shuffle at k=3** — which fixes GC, CpG and all 64 trinucleotide frequencies by construction — puts that control at chance (AUROC 0.5000) and changes the picture: pretraining then shows a clear benefit (AUROC **0.5231 → 0.6873**, degenerate folds 9/10 → 0/10), while a 264k-parameter CNN still beats the 906k-parameter pretrained encoder at **0.8960**.
@@ -59,11 +59,6 @@ Nothing below is needed to assess the work. Three things are already running:
 
 Sign-in for the dashboard is by invitation; the credentials were sent with the
 review request. Self-registration is off.
-
-The second notebook, [`LOGO_P8.ipynb`](research/notebooks/LOGO_P8.ipynb),
-clones this repository itself and runs from the notebook URL alone, for
-anyone who would rather execute the pipeline than read it. It trains from
-scratch and needs a GPU session.
 
 ### [ 1 ] Run the dashboard on your own machine
 
@@ -312,8 +307,7 @@ Three things to read from that table:
 | Path | What it contains |
 | --- | --- |
 | [`research/src/logo/`](research/src/logo) | the model: tokeniser, encoder, heads, data pipeline, training loop, evaluation, the CNN baseline |
-| [`research/notebooks/LOGO_P8_Control_Center.ipynb`](research/notebooks/LOGO_P8_Control_Center.ipynb) | the fuller pipeline in one notebook, through to Hugging Face publication; assumes the repo is already checked out |
-| [`research/notebooks/LOGO_P8.ipynb`](research/notebooks/LOGO_P8.ipynb) | the self-bootstrapping Colab walkthrough: clones the repo itself, so it runs from the notebook URL alone |
+| [`research/notebooks/LOGO_P8_Control_Center.ipynb`](research/notebooks/LOGO_P8_Control_Center.ipynb) | the whole pipeline in one notebook, through to Hugging Face publication; assumes the repo is already checked out |
 | [`research/scripts/`](research/scripts) | CLIs: pretrain, finetune, build the promoter dataset, run the baseline suite, analyse the MLM ceiling |
 | `research/runs/<run>/baseline_suite*.md` | every arm with F1, AUROC, AUPRC, Sn/Sp/Acc/MCC, degenerate-fold count and wall-clock, per negative-set construction |
 | `research/runs/<run>/scaling_decisions.json` | the documented scaling record the dashboard renders |

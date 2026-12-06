@@ -29,9 +29,8 @@ Heng Matthew with A/Prof Nguyen Quoc Khanh Le (Taipei Medical University).
 | Nested CV with per-fold LR selection ranked on MCC | done |
 | Composition-only control + degenerate-fold detection | done |
 | 1D CNN non-transformer baseline | done |
-| Test suite (52 tests) | passing |
-| Colab notebook (`notebooks/LOGO_P8.ipynb`) | done — outputs need re-running |
-| Control-centre notebook (`notebooks/LOGO_P8_Control_Center.ipynb`) | done — pipeline through to Hugging Face |
+| Test suite (60 tests) | passing |
+| Control-centre notebook (`notebooks/LOGO_P8_Control_Center.ipynb`) | done — executed, outputs committed, pipeline through to Hugging Face |
 | End-to-end run on real hg19 chr22 (9,000 steps, eval MLM 0.154) | done |
 | Local-context ceiling analysis (`analyse_mlm_ceiling.py`) | done |
 | EPDnew promoter benchmark (600 bp per Text S2; flanking, random, GC-matched, shuffled negatives) | done |
@@ -65,8 +64,8 @@ inside the venv shows system packages too. If you ever need a hermetic
 environment, install torch explicitly from the CUDA 13.0 index and drop the
 flag; nothing in the code depends on the inherited install.
 
-Colab needs none of this — it ships its own torch, and `notebooks/LOGO_P8.ipynb`
-installs only what is missing.
+Colab needs none of this — it ships its own torch, and the notebook installs
+only what is missing.
 
 ## Quickstart
 
@@ -88,37 +87,26 @@ curl -o data/genome/chr22.fa.gz \
   --checkpoint runs/chr22-3mer/checkpoint.pt --compare-random
 ```
 
-### The two notebooks
+### The notebook
 
-Both are **Colab** notebooks -- Colab is the compute the supervisor pointed at,
-as no university compute is provided -- and they do different jobs.
+`notebooks/LOGO_P8_Control_Center.ipynb` is the one notebook, and it is
+**committed with its outputs**: data, the architecture audit against Table S1,
+pretraining curves, the masked-token-accuracy ceiling, the baseline suite, the
+classifier diagnostics, and the Hugging Face export and round-trip. Read it
+without running anything.
 
-`notebooks/LOGO_P8.ipynb` is the one to **open cold**. Section 2 bootstraps
-itself: it looks for the repo on disk, then clones `REPO_URL`, then falls back to
-a Drive copy, so a reviewer with nothing but the notebook URL can run it. Nine
-sections -- environment, code, tokenisation against Text S1, architecture against
-Table S1, corpus, pretraining, the masked-token-accuracy analysis, fine-tuning
-against a random-init baseline, and the published numbers. About 30 minutes on a
-free T4. It stops at the published numbers: no deployment.
+It assumes the repo is already present -- it resolves project paths and imports
+`logo` rather than cloning -- so run it from a checkout, or in Colab after a
+`git clone` has put the code there. Colab is the compute the supervisor pointed
+at, as no university compute is provided.
 
-`notebooks/LOGO_P8_Control_Center.ipynb` is the **fuller pipeline**, carrying on
-through the promoter benchmark, the baseline suite and Hugging Face export and
-upload (section 9). It assumes the repo is already present -- it resolves project
-paths and imports `logo` rather than cloning -- so run it from a checkout, or in
-Colab after `LOGO_P8.ipynb` (or a manual clone) has put the code there. The two
-share no code cells; neither is a copy of the other.
+Its skip flags (`SKIP_PRETRAIN_IF_EXISTS` and friends) default to `True`, so a
+re-run loads the committed run files rather than recomputing them. Set them to
+`False` to actually retrain, and expect a GPU session.
 
-On Colab, open it and set `REPO_URL` in section 2 once this project is pushed;
-before then it finds the code via Google Drive (`MyDrive/p8-logo-pytorch`) or,
-run locally, from the repo itself.
-
-**Edit `scripts/build_notebook.py`, not the `.ipynb`.** The notebook is
-generated from it, so the committed copy carries no outputs or execution counts
-and stays diffable:
-
-```bash
-.venv/Scripts/python scripts/build_notebook.py
-```
+There used to be a second, self-bootstrapping notebook that cloned the
+repository itself. It was deleted: it duplicated this pipeline, carried no
+outputs, and was a second thing to keep in step. `git log` still has it.
 
 ---
 
@@ -448,20 +436,19 @@ docs/
   handbook/*.md        the 50-page handbook, 31 chapters + 7 appendices (source)
   build_pdf.py         markdown -> HTML -> PDF (headless Chrome via puppeteer-core)
 notebooks/
-  LOGO_P8.ipynb  Colab-ready walkthrough, self-bootstrapping (generated)
-  LOGO_P8_Control_Center.ipynb  the fuller pipeline, through to Hugging Face
+  LOGO_P8_Control_Center.ipynb  the whole pipeline, executed, through to Hugging Face
 scripts/
   pretrain.py    stage 1 CLI
   finetune.py    stage 2 CLI, with --compare-random
   build_promoter_dataset.py  EPDnew -> labelled CSV; --negatives flanking|random|gc-matched
-  run_baseline_suite.py      4 arms + composition control, full + label-scarcity
+  run_baseline_suite.py      5 arms + composition control, full + label-scarcity
   analyse_mlm_ceiling.py     count-based ceilings for masked-token accuracy
   train_classifier.py        the deployable classifier
   export_for_hf.py           package the classifier for Hugging Face
   comparison_from_suite.py   dashboard comparison.json from a suite result
-  build_notebook.py  regenerates LOGO_P8.ipynb -- edit this, not the .ipynb
+  multiseed_conv_ablation.py repeats the two full-FT arms across seeds
 tests/
-  test_logo.py   52 tests
+  test_logo.py   60 tests
 refs/_download/  the paper's supplementary PDF and extracted text
 ```
 

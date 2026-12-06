@@ -161,9 +161,8 @@ research/
 │   ├── train_classifier.py        the deployable classifier
 │   ├── export_for_hf.py           package for Hugging Face
 │   ├── comparison_from_suite.py   dashboard comparison.json from a suite
-│   └── build_notebook.py          regenerates the Colab notebook
 ├── docs/              this handbook and the walkthrough
-├── notebooks/         Colab-ready pipeline walkthrough (generated)
+├── notebooks/         the executed pipeline walkthrough
 ├── tests/test_logo.py 52 tests
 └── runs/              checkpoints, histories, suite results (gitignored)
 ```
