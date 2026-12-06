@@ -33,7 +33,13 @@ jobs:
         docker build -t mlprojectdocker.azurecr.io/noncoding-genome-llm:latest .
         docker push mlprojectdocker.azurecr.io/noncoding-genome-llm:latest
 
-    # NOTE: Continuous Deployment is an ACR webhook on the Web App, created once
-    # by hand (see DEPLOY.md). It fires on a push of
-    # noncoding-genome-llm:latest and restarts the Web App on the new image --
-    # no extra GitHub secrets needed.
+    # NOTE: there is NO automatic deployment. This comment used to claim an ACR
+    # webhook restarts the Web App on push; DEPLOY.md says the opposite, and
+    # DEPLOY.md is right -- the registry is on the Basic SKU, which allows two
+    # webhooks, and neurolensxai and stocksenseg13 hold both. A push here
+    # updates the registry and nothing else. Deploy with:
+    #
+    #   az webapp restart --resource-group mlprojectdocker --name noncoding-genome-llm
+    #
+    # DOCKER_ENABLE_CI=true is already set, so if a webhook slot frees up or
+    # the registry moves to Standard, adding the webhook is all that is left.
