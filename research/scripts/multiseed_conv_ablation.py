@@ -179,13 +179,30 @@ def render_markdown(payload: dict) -> str:
         L.append(f"| {arms[name][seeds[0]]['label']} | "
                  f"{arms[name][seeds[0]]['total_params']:,} | "
                  f"{_mean(el) / 60:.1f} min | {pretty} |")
-    L += [
-        "",
-        "The two arms do not settle on the same learning rate: the Conv1D arm prefers a",
-        "higher one. That is consistent with its residual projection being zero-initialised,",
-        "which makes the module the identity at step 0 and leaves it more to move.",
-        "",
-    ]
+    # Derive the learning-rate remark from the data rather than asserting it.
+    # An earlier version hardcoded "the Conv1D arm prefers a higher one", which
+    # was true of one run and false of the next.
+    def _mean_lr(name):
+        # Geometric mean: the grid is log-spaced, so one 1e-03 pick would drag
+        # an arithmetic mean further than twenty 5e-05 picks pull it back.
+        xs = [lr for s2 in seeds for lr in arms[name][s2]["chosen_learning_rates"]]
+        return math.exp(sum(math.log(x) for x in xs) / len(xs)) if xs else float("nan")
+
+    lo, hi = _mean_lr(A), _mean_lr(B)
+    if hi > lo * 1.25:
+        remark = ("The Conv1D arm settles on a **higher** learning rate on average "
+                  f"({hi:.1e} against {lo:.1e}). That is consistent with its residual "
+                  "projection being zero-initialised, which makes the module the identity "
+                  "at step 0 and leaves it more to move.")
+    elif lo > hi * 1.25:
+        remark = ("The Conv1D arm settles on a **lower** learning rate on average "
+                  f"({hi:.1e} against {lo:.1e}), which the zero-initialised residual "
+                  "projection does not predict.")
+    else:
+        remark = ("The two arms settle on comparable learning rates on average "
+                  f"({hi:.1e} against {lo:.1e}), so per-fold selection does not "
+                  "separate them.")
+    L += ["", remark, ""]
     return "\n".join(L)
 
 
