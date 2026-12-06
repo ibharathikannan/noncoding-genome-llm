@@ -58,6 +58,19 @@ class LogoConfig:
     attention_probs_dropout_prob: float = 0.0
     layer_norm_eps: float = 1e-12
     share_layer_weights: bool = True    # ALBERT cross-layer sharing
+
+    # Multi-scale Conv1D module, inserted between the embeddings and the
+    # transformer layers. Supplementary Text S2 and S7: "1-dimension
+    # convolutional layer is added before feeding token embeddings into
+    # Transformer. Different kernel sizes (2,3,5) of convolution layer with 1
+    # stride are integrated to capture multi-scale features."
+    #
+    # None by default, and that is deliberate: the paper applies this module to
+    # the DOWNSTREAM task models (LOGO-EPI, LOGO-919), not to the pretrained
+    # masked-LM whose parameter counts Table S1 reports. Switching it on for
+    # pretraining would break the Table S1 parity check in
+    # describe_parameter_budget(). Set it to (2, 3, 5) for a downstream model.
+    conv_kernel_sizes: Optional[Sequence[int]] = None
     tie_mlm_decoder: bool = True        # MLM decoder tied to input embedding
 
     # --- MLM objective (BERT recipe, kept by LOGO) --------------------

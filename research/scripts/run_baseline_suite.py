@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Run the complete Step-1 baseline and label-scarcity benchmark suite.
 
-Evaluates four controlled arms on identical stratified cross-validation folds:
+Evaluates five controlled arms on identical stratified cross-validation folds:
   1. cnn_1d                 -- Multi-scale 1D CNN motif scanner (from scratch)
   2. logo_random_init       -- LOGO architecture from random weights (no Stage 1)
   3. logo_pretrained_frozen -- Stage-1 pretrained LOGO, encoder frozen (linear probe)
@@ -27,6 +27,7 @@ import argparse
 import json
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -75,6 +76,13 @@ def parse_args(argv=None):
     p.add_argument("--lr-grid-cnn", type=float, nargs="+", default=[3e-4, 1e-3, 3e-3])
     p.add_argument("--lr-grid-logo", type=float, nargs="+", default=[5e-5, 1e-4, 3e-4, 1e-3])
     p.add_argument("--lr-grid-frozen", type=float, nargs="+", default=[3e-4, 1e-3, 3e-3])
+    p.add_argument(
+        "--conv-kernels",
+        type=int,
+        nargs="+",
+        default=[2, 3, 5],
+        help="Kernel sizes for the Conv1D arm (Supplementary Text S2 uses 2, 3, 5).",
+    )
     p.add_argument("--device", default="auto")
     p.add_argument("--seed", type=int, default=42)
     return p.parse_args(argv)
@@ -86,6 +94,10 @@ def _arm_specs(
     tok: KmerTokenizer,
     cnn_cfg: CNN1DConfig,
 ) -> List[Dict]:
+    # Same encoder configuration, plus the paper's convolution module. The
+    # pretrained weights load into it unchanged: the module is additive and
+    # starts as the identity, so nothing in the checkpoint is disturbed.
+    conv_cfg = replace(cfg, conv_kernel_sizes=tuple(args.conv_kernels))
     return [
         {
             "name": "cnn_1d",
@@ -127,6 +139,26 @@ def _arm_specs(
             "factory": lambda: LogoForSequenceClassification.from_pretrained_encoder(
                 args.checkpoint,
                 cfg,
+                tok.vocab_size,
+                num_labels=1,
+                pad_id=tok.pad_id,
+                freeze_encoder=False,
+            ),
+        },
+        # The paper's own architecture, which the four arms above leave out.
+        # Supplementary Text S2/S7 put a multi-scale Conv1D module between the
+        # token embeddings and the Transformer, and the paper's ablation
+        # (LOGO-Conv-1D vs LOGO-No-Conv-1D) credits it with ~3% median AUC.
+        # Without this arm, "a 1D CNN beats the pretrained transformer" is a
+        # statement about LOGO-minus-its-convolution, not about LOGO.
+        {
+            "name": "logo_pretrained_conv",
+            "label": "LOGO (pretrained, Conv1D + full FT)",
+            "lr_grid": args.lr_grid_logo,
+            "freeze_encoder": False,
+            "factory": lambda: LogoForSequenceClassification.from_pretrained_encoder(
+                args.checkpoint,
+                conv_cfg,
                 tok.vocab_size,
                 num_labels=1,
                 pad_id=tok.pad_id,
@@ -369,8 +401,8 @@ def _render_markdown(payload: Dict) -> str:
             "",
             f"## 2. Label-Scarcity Curve ({payload['label_scarcity']['folds']}-Fold Stratified CV, Mean F1 ± Std)",
             "",
-            "| Label Budget (n) | Composition only | 1D CNN (scratch) | LOGO (random init) | LOGO (pretrained, frozen) | LOGO (pretrained, full FT) | Pretrain Gain vs Random |",
-            "|---:|---:|---:|---:|---:|---:|---:|",
+            "| Label Budget (n) | " + " | ".join(_scarcity_labels(payload)) + " |",
+            "|---:" + "|---:" * len(_scarcity_labels(payload)) + "|",
         ]
     )
     for b_key, arms in payload["label_scarcity"]["by_budget"].items():
@@ -378,17 +410,25 @@ def _render_markdown(payload: Dict) -> str:
             a = arms[name]["aggregate"]["f1"]
             return f"{a['mean']:.4f} ± {a['std']:.4f}"
 
-        gain = (
-            arms["logo_pretrained_full"]["aggregate"]["f1"]["mean"]
-            - arms["logo_random_init"]["aggregate"]["f1"]["mean"]
-        )
-        lines.append(
-            f"| {b_key} | {fmt('composition_lr')} | {fmt('cnn_1d')} | {fmt('logo_random_init')} "
-            f"| {fmt('logo_pretrained_frozen')} | **{fmt('logo_pretrained_full')}** "
-            f"| {gain:+.4f} |"
-        )
+        cells = [fmt(k) for k in _scarcity_keys(payload)]
+        lines.append(f"| {b_key} | " + " | ".join(cells) + " |")
     lines.append("")
     return "\n".join(lines)
+
+
+def _scarcity_keys(payload) -> List[str]:
+    """Arm keys for the scarcity table, in a stable, readable order."""
+    budgets = payload["label_scarcity"]["by_budget"]
+    first = next(iter(budgets.values()))
+    preferred = ["composition_lr", "cnn_1d", "logo_random_init",
+                 "logo_pretrained_frozen", "logo_pretrained_full",
+                 "logo_pretrained_conv"]
+    return [k for k in preferred if k in first] + [k for k in first if k not in preferred]
+
+
+def _scarcity_labels(payload) -> List[str]:
+    first = next(iter(payload["label_scarcity"]["by_budget"].values()))
+    return [first[k]["label"] for k in _scarcity_keys(payload)]
 
 
 def main(argv=None) -> int:

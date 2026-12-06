@@ -17,7 +17,7 @@ fidelity check available, and `LogoForMaskedLM.parameter_report()` runs it.
 
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from typing import Optional, Sequence, Tuple
 import math
 
 import torch
@@ -116,6 +116,81 @@ class LogoLayer(nn.Module):
         return self.ffn_norm(x + self.dropout(y))
 
 
+class LogoConvModule(nn.Module):
+    """Multi-scale 1D convolution over token embeddings, before the Transformer.
+
+    Supplementary Text S2 and S7: "1-dimension convolutional layer is added
+    before feeding token embeddings into Transformer. Different kernel sizes
+    (2,3,5) of convolution layer with 1 stride are integrated to capture
+    multi-scale features." The paper's own ablation (Text S7, LOGO-Conv-1D vs
+    LOGO-No-Conv-1D on the GWAS Catalog benchmark) puts it at roughly +3%
+    median AUC, which is why it is worth having rather than an optional extra.
+
+    Three design decisions the paper does not fix, recorded here because they
+    change the numbers:
+
+    * **Integration.** "Integrated" is read as concatenating the three branches
+      and projecting back to H, rather than summing them. Summing would make
+      the three kernel widths interchangeable; concatenation keeps them as
+      distinct channels, which is what "adds three types of channel
+      information, 2-mer, 3-mer, and 5-mer" describes.
+    * **Residual, zero-initialised.** The module is inserted between a
+      *pretrained* embedding table and a *pretrained* encoder. Dropped in
+      cold, a randomly initialised convolution scrambles the representation
+      the encoder was trained to read, and fine-tuning spends its budget
+      recovering. The projection starts at zero, so at step 0 this module is
+      exactly the identity and the arm begins where the no-conv arm begins.
+      Every difference it then makes is something it learned, not noise it
+      started with. There is deliberately no LayerNorm on the residual: it
+      would return layer_norm(x) rather than x and break that property.
+    * **Padding.** Length is preserved so the attention mask still lines up.
+      An even kernel cannot pad symmetrically, so the extra position goes on
+      the left. Padded positions are zeroed before convolution, otherwise a
+      kernel straddling the boundary would mix padding into a real token.
+    """
+
+    def __init__(self, config: LogoConfig, kernel_sizes: Sequence[int]):
+        super().__init__()
+        self.kernel_sizes = tuple(kernel_sizes)
+        if not self.kernel_sizes:
+            raise ValueError("conv_kernel_sizes must contain at least one kernel size")
+        h = config.hidden_size
+        self.branches = nn.ModuleList(
+            [nn.Conv1d(h, h, kernel_size=k, stride=1) for k in self.kernel_sizes]
+        )
+        self.projection = nn.Linear(h * len(self.kernel_sizes), h)
+        self.dropout = nn.Dropout(config.hidden_dropout_prob)
+
+    def zero_init_projection(self) -> None:
+        """Make the module the identity at initialisation.
+
+        Called after LogoEncoder._init_weights, which would otherwise give the
+        projection the usual normal(0, 0.02) and defeat the point.
+        """
+        nn.init.zeros_(self.projection.weight)
+        nn.init.zeros_(self.projection.bias)
+
+    def forward(
+        self, x: torch.Tensor, attention_mask: Optional[torch.Tensor] = None
+    ) -> torch.Tensor:
+        # Mask the convolution's input, not the residual: zeroing padded
+        # positions in x itself would make this module non-identity at
+        # initialisation, which is the one property worth protecting.
+        y = x if attention_mask is None else x * attention_mask.unsqueeze(-1).to(x.dtype)
+
+        y = y.transpose(1, 2)                      # (B, H, T) for Conv1d
+        outs = []
+        for k, conv in zip(self.kernel_sizes, self.branches):
+            left = (k - 1) // 2
+            outs.append(conv(F.pad(y, (left, k - 1 - left))))
+        z = torch.cat(outs, dim=1).transpose(1, 2)  # (B, T, H * branches)
+        # No LayerNorm here on purpose. With the projection zero-initialised
+        # this returns x exactly; a LayerNorm would return layer_norm(x), and
+        # the arm would no longer start where the no-conv arm starts. The
+        # transformer block that follows applies its own post-LayerNorm.
+        return x + self.dropout(self.projection(F.gelu(z)))
+
+
 class LogoEncoder(nn.Module):
     """The pretrained body: embeddings + L (optionally shared) layers."""
 
@@ -123,6 +198,11 @@ class LogoEncoder(nn.Module):
         super().__init__()
         self.config = config
         self.embeddings = LogoEmbeddings(config, vocab_size, pad_id)
+        self.conv = (
+            LogoConvModule(config, config.conv_kernel_sizes)
+            if config.conv_kernel_sizes
+            else None
+        )
         if config.share_layer_weights:
             # ALBERT: a single block applied L times.
             self.layer = LogoLayer(config)
@@ -133,6 +213,10 @@ class LogoEncoder(nn.Module):
                 [LogoLayer(config) for _ in range(config.num_hidden_layers)]
             )
         self.apply(self._init_weights)
+        if self.conv is not None:
+            # After apply(), or the generic Linear init overwrites the zeros
+            # that make the module start as the identity.
+            self.conv.zero_init_projection()
 
     def _init_weights(self, module: nn.Module) -> None:
         if isinstance(module, nn.Linear):
@@ -155,6 +239,8 @@ class LogoEncoder(nn.Module):
         token_type_ids: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         x = self.embeddings(input_ids, token_type_ids)
+        if self.conv is not None:
+            x = self.conv(x, attention_mask)
         if self.layers is None:
             for _ in range(self.config.num_hidden_layers):
                 x = self.layer(x, attention_mask)
@@ -292,8 +378,15 @@ class LogoForSequenceClassification(nn.Module):
             k[len("encoder."):]: v for k, v in sd.items() if k.startswith("encoder.")
         }
         missing, unexpected = model.encoder.load_state_dict(enc, strict=False)
-        if missing:
-            raise RuntimeError(f"encoder weights missing from checkpoint: {missing}")
+        # The Conv1D module is a downstream addition (Supplementary Text S2),
+        # so a Stage 1 checkpoint never contains it. Those keys are expected to
+        # be missing and are freshly initialised -- to the identity, so the
+        # pretrained representation reaches the encoder untouched. Every other
+        # missing key is still a real error: a silently half-loaded encoder
+        # would look like a weak pretraining result rather than a bug.
+        unloaded = [k for k in missing if not k.startswith("conv.")]
+        if unloaded:
+            raise RuntimeError(f"encoder weights missing from checkpoint: {unloaded}")
         return model
 
     def forward(

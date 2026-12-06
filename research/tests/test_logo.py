@@ -24,7 +24,7 @@ from logo.data import (
     kmer_preserving_shuffle, make_synthetic_genome, subsample_labelled,
 )
 from logo.evaluate import compute_metrics, aggregate_folds
-from logo.model import LogoForMaskedLM, LogoForSequenceClassification
+from logo.model import LogoConvModule, LogoForMaskedLM, LogoForSequenceClassification
 from logo.tokenizer import KmerTokenizer, PAD_ID, CLS_ID, MASK_ID
 from logo.train import cross_validate, stratified_folds
 
@@ -614,3 +614,97 @@ def test_ungrouped_folds_are_unchanged():
     a = stratified_folds(y, 5, seed=3)
     b = stratified_folds(y, 5, seed=3, groups=None)
     assert np.array_equal(a, b)
+
+
+# ---------------------------------------------------------------------------
+# The multi-scale Conv1D module (Supplementary Text S2 / S7)
+# ---------------------------------------------------------------------------
+
+
+def _conv_model(kernels=(2, 3, 5), seq_len=40):
+    tok = KmerTokenizer(3)
+    model = LogoForSequenceClassification(
+        LogoConfig(conv_kernel_sizes=kernels), tok.vocab_size, pad_id=tok.pad_id
+    ).eval()
+    ids = torch.randint(5, tok.vocab_size, (2, seq_len))
+    mask = torch.ones_like(ids)
+    mask[1, seq_len - 10:] = 0
+    return model, ids, mask
+
+
+def test_conv_module_is_off_by_default():
+    """Table S1 parity depends on the pretraining model having no convolution."""
+    assert LogoConfig().conv_kernel_sizes is None
+    tok = KmerTokenizer(3)
+    assert LogoForSequenceClassification(LogoConfig(), tok.vocab_size).encoder.conv is None
+
+
+def test_conv_module_is_identity_at_initialisation():
+    """Zero-initialised projection: the arm must start where no-conv starts.
+
+    Otherwise a randomly initialised convolution scrambles the pretrained
+    representation and fine-tuning spends its budget recovering, which would
+    make the comparison measure initialisation rather than architecture.
+    """
+    model, ids, mask = _conv_model()
+    with torch.no_grad():
+        with_conv = model(input_ids=ids, attention_mask=mask)["logits"]
+        saved, model.encoder.conv = model.encoder.conv, None
+        without = model(input_ids=ids, attention_mask=mask)["logits"]
+        model.encoder.conv = saved
+    assert torch.equal(with_conv, without)
+
+
+def test_conv_module_stops_being_identity_once_trained():
+    model, ids, mask = _conv_model()
+    with torch.no_grad():
+        before = model(input_ids=ids, attention_mask=mask)["logits"]
+        torch.nn.init.normal_(model.encoder.conv.projection.weight, std=0.02)
+        after = model(input_ids=ids, attention_mask=mask)["logits"]
+    assert not torch.allclose(before, after)
+
+
+def test_conv_module_preserves_sequence_length():
+    """An even kernel cannot pad symmetrically; length must survive anyway, or
+    the attention mask stops lining up with the positions it describes."""
+    cfg = LogoConfig(conv_kernel_sizes=(2, 3, 5))
+    conv = LogoConvModule(cfg, cfg.conv_kernel_sizes)
+    x = torch.randn(2, 17, cfg.hidden_size)
+    assert conv(x).shape == x.shape
+
+
+def test_conv_module_does_not_leak_across_the_mask():
+    """A kernel straddling the padding boundary must not mix padding into a
+    real token, nor let a padded token influence an unpadded one."""
+    model, ids, mask = _conv_model()
+    torch.nn.init.normal_(model.encoder.conv.projection.weight, std=0.02)
+    other = ids.clone()
+    other[1, 30:] = torch.randint(5, KmerTokenizer(3).vocab_size, (10,))
+    with torch.no_grad():
+        a = model(input_ids=ids, attention_mask=mask)["logits"][1]
+        b = model(input_ids=other, attention_mask=mask)["logits"][1]
+    assert torch.allclose(a, b, atol=1e-6)
+
+
+def test_conv_module_gradients_reach_every_branch():
+    model, ids, mask = _conv_model()
+    torch.nn.init.normal_(model.encoder.conv.projection.weight, std=0.02)
+    model.train()
+    model(input_ids=ids, attention_mask=mask)["logits"].sum().backward()
+    for k, branch in zip(model.encoder.conv.kernel_sizes, model.encoder.conv.branches):
+        assert branch.weight.grad is not None, f"kernel {k} received no gradient"
+        assert branch.weight.grad.abs().sum() > 0, f"kernel {k} gradient is all zero"
+
+
+def test_conv_module_rejects_an_empty_kernel_list():
+    with pytest.raises(ValueError):
+        LogoConvModule(LogoConfig(), ())
+
+
+def test_conv_config_survives_a_json_round_trip():
+    """Checkpoints store the config as JSON; a tuple comes back as a list and
+    must still build the same module."""
+    import json
+    cfg = LogoConfig(conv_kernel_sizes=(2, 3, 5))
+    back = LogoConfig(**json.loads(json.dumps(cfg.to_dict() if hasattr(cfg, "to_dict") else cfg.__dict__)))
+    assert tuple(back.conv_kernel_sizes) == (2, 3, 5)
