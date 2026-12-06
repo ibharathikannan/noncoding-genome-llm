@@ -89,24 +89,47 @@ curl -o data/genome/chr22.fa.gz \
 
 ### The notebook
 
-`notebooks/LOGO_P8_Control_Center.ipynb` is the one notebook, and it is
-**committed with its outputs**: data, the architecture audit against Table S1,
-pretraining curves, the masked-token-accuracy ceiling, the baseline suite, the
-classifier diagnostics, and the Hugging Face export and round-trip. Read it
-without running anything.
+`notebooks/LOGO_P8_Control_Center.ipynb` is the one notebook and the whole
+project end to end, **committed with its outputs** so it can be read without
+being run: the paper and what its supplement actually specifies, the
+architecture, the data, both training stages, the controlled comparison, every
+artifact, and the publication step.
 
-It assumes the repo is already present -- it resolves project paths and imports
-`logo` rather than cloning -- so run it from a checkout, or in Colab after a
-`git clone` has put the code there. Colab is the compute the supervisor pointed
-at, as no university compute is provided.
+**The architecture is defined in the notebook, not here.** Part 3 holds
+`LogoConfig`, `LogoEmbeddings`, `LogoLayer`, `LogoConvModule`, `LogoEncoder`
+and both heads, each next to the sentence from the paper that justifies it.
+That is where to change the model. `src/logo/` then follows, and Part 11 is a
+parity cell that compares the two on config fields, parameter counts,
+`state_dict` key names and numeric output -- and fails loudly until they agree.
 
-Its skip flags (`SKIP_PRETRAIN_IF_EXISTS` and friends) default to `True`, so a
-re-run loads the committed run files rather than recomputing them. Set them to
-`False` to actually retrain, and expect a GPU session.
+Why that direction: `src/logo/` is what the 60 tests cover, what
+`run_baseline_suite.py` runs, what `export_for_hf.py` packages and what the
+production backend loads *by key name* from Hugging Face. It has to follow the
+notebook rather than drift from it, and the parity cell makes that checkable
+rather than remembered.
 
-There used to be a second, self-bootstrapping notebook that cloned the
-repository itself. It was deleted: it duplicated this pipeline, carried no
-outputs, and was a second thing to keep in step. `git log` still has it.
+Everything that is not architecture is imported from `logo`: the tokeniser, the
+datasets and collators, the training loop, the cross-validation protocol and
+the metrics. `pretrain`, `finetune_once` and `cross_validate` all take the
+model from the caller, so the notebook's classes plug in with nothing
+duplicated -- and the protocol that makes the numbers defensible stays where
+the tests are.
+
+The first cell bootstraps: locally it finds the checkout, and on a cold Colab
+session it clones, so the notebook URL alone is runnable. `QUICK_PASS = True`
+makes the whole thing a wiring check in about fifteen minutes; `False` is the
+real run and takes hours. The `SKIP_*_IF_EXISTS` flags default to `True`, so a
+re-run loads the committed run files rather than recomputing them -- which is
+how the committed outputs were produced, and why its numbers match the files in
+`runs/`.
+
+One cell is deliberately gated off: `REGENERATE_COMPARISON` in Part 10, because
+`comparison.json` is what the live dashboard reads and regenerating it from a
+different negative set silently changes what a reviewer sees.
+
+There used to be a second, self-bootstrapping notebook. It was deleted: it
+duplicated this pipeline, carried no outputs, and was a second thing to keep in
+step. `git log` still has it.
 
 ---
 

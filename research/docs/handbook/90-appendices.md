@@ -363,10 +363,25 @@ keep in step with the code. Its analysis of what masked-token accuracy actually
 measures survives as §16.4; its scoping argument from Tables S7 and S8 survives
 as chapter 2. `git log` still has the notebook if it is ever wanted back.
 
-### `LOGO_P8_Control_Center.ipynb` — the operational notebook
+### `LOGO_P8_Control_Center.ipynb` — the whole project in one file
 
-One place to configure, run and publish everything, committed with its outputs
-so it can be read without being run. A single master-configuration cell (§1.2) sets the run
+One place to understand, configure, run and publish everything, committed with
+its outputs so it can be read without being run.
+
+**It owns the architecture.** Part 3 defines `LogoConfig`, `LogoEmbeddings`,
+`LogoLayer`, `LogoConvModule`, `LogoEncoder` and both heads, each beside the
+sentence from the supplement that justifies it; `src/logo/` follows it, and
+Part 11 is a parity cell that compares config fields, parameter counts,
+`state_dict` keys and numeric output, failing loudly until the two agree. The
+direction matters because `src/logo/` is what the tests cover, what the scripts
+run, what the exporter packages and what the backend loads *by key name* — a
+renamed layer in the notebook would otherwise break production silently.
+
+Everything that is not architecture is imported. That line is drawn on purpose:
+a notebook is a poor place for code that must be trusted (cells run out of
+order, no test can point at one) and a good place for code that must be
+understood and changed. `cross_validate` takes a model factory, so keeping the
+protocol in `logo.train` costs the notebook nothing. A single master-configuration cell (§1.2) sets the run
 identity, and every later cell reads from it. It then walks data download and
 EDA, the tokeniser and architecture audit, stage 1 with its curves, the MLM
 ceiling analysis, the controlled comparison, the deployable classifier with
