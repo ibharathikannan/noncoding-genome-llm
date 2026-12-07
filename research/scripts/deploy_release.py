@@ -47,6 +47,62 @@ def _find_subscription(resource_group: str, app_name: str):
     return None
 
 
+def _package_changed_after_image(subscription, registry, repository):
+    """Has research/src/logo changed since the deployed image was built?
+
+    The architecture is not pulled from the Hub. The Dockerfile copies
+    research/src/logo into the image, so the container rebuilds the model
+    from *its* copy of the package while the weights come from Hugging Face.
+    Publish a model whose config carries a field that copy predates and the
+    load fails: the backend's drift tolerance drops the unknown field, and
+    the state_dict then no longer matches what it built. conv_kernel_sizes
+    did exactly this in production; head_type was the next such field.
+
+    Returns (package_iso, image_iso) when the package is newer, else None.
+    Any failure to establish either timestamp returns None -- this check
+    refuses a deploy, so it must never refuse one on its own uncertainty.
+    """
+    out = _az(["acr", "repository", "show", "--subscription", subscription,
+               "--name", registry, "--repository", repository,
+               "--query", "lastUpdateTime", "-o", "tsv"])
+    if not out or not out.strip():
+        return None
+    image = out.strip()
+
+    r = subprocess.run(["git", "log", "-1", "--format=%cI", "--", "src/logo"],
+                       capture_output=True, text=True, cwd=ROOT)
+    if r.returncode != 0 or not r.stdout.strip():
+        return None
+    package = r.stdout.strip()
+
+    try:
+        return (package, image) if _as_utc(package) > _as_utc(image) else None
+    except ValueError:
+        return None
+
+
+def _as_utc(value):
+    """Parse an ISO timestamp, tolerating ACR's seven-digit fractional second.
+
+    datetime.fromisoformat accepts three or six fractional digits; ACR emits
+    seven ("11:19:50.2067119Z"), so the raw string raises ValueError.
+    """
+    from datetime import datetime, timezone
+    text = value.strip().replace("Z", "+00:00")
+    if "." in text:
+        head, _, rest = text.partition(".")
+        digits = ""
+        for ch in rest:
+            if ch.isdigit():
+                digits += ch
+            else:
+                break
+        offset = rest[len(digits):] or "+00:00"
+        text = head + "." + digits[:6].ljust(6, "0") + offset
+    parsed = datetime.fromisoformat(text)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -59,6 +115,12 @@ def parse_args(argv=None):
                         "holds the app, found by searching, not the CLI default.")
     p.add_argument("--no-azure", action="store_true")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--registry", default="mlprojectdocker")
+    p.add_argument("--image-repository", default="noncoding-genome-llm")
+    p.add_argument("--allow-stale-image", action="store_true",
+                   help="deploy even when research/src/logo is newer than the "
+                        "container image; only correct if the model being "
+                        "published needs no field that image lacks.")
     return p.parse_args(argv)
 
 
@@ -108,6 +170,29 @@ def main(argv=None) -> int:
     if sub is None:
         print(f"could not find {a.app_name} in any subscription you can see; "
               f"the model IS published at {sha[:7]}", file=sys.stderr)
+        return 1
+
+    stale = None if a.allow_stale_image else _package_changed_after_image(
+        sub, a.registry, a.image_repository)
+    if stale is not None:
+        package, image = stale
+        say = lambda line: print(line, file=sys.stderr)
+        say("")
+        say("REFUSING to point the Web App at this revision.")
+        say(f"  src/logo last changed : {package}")
+        say(f"  container image built : {image}")
+        say("The image carries its own copy of research/src/logo, so the")
+        say("container would rebuild this model from an older architecture")
+        say("than it was exported with. Rebuild first -- a push to main does")
+        say("it, or by hand:")
+        say(f"  az acr build --registry {a.registry} "
+            f"--image {a.image_repository}:latest --file Dockerfile .")
+        say(f"  az webapp restart --subscription {sub} "
+            f"--resource-group {a.resource_group} --name {a.app_name}")
+        say(f"The model IS published at {sha[:7]}; only the Web App setting was")
+        say("left alone, so re-running this command afterwards is safe. Pass")
+        say("--allow-stale-image to override, if the model needs no field the")
+        say("image lacks.")
         return 1
 
     settings = [
