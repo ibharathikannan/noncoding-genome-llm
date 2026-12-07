@@ -12,8 +12,8 @@ a correct figure. `preview.html` shows all four side by side in a browser.
 | Figure | State | What it is |
 | --- | --- | --- |
 | [A · As implemented](01-as-implemented.svg) | **built, benchmarked** | The LOGO encoder with a `[CLS]` head. Attention only, no convolution. 905,729 parameters. |
-| [B · Paper's Conv1D module](02-paper-conv1d.svg) | **built, benchmark running** | Adds the multi-scale Conv1D module between the embeddings and the Transformer, per Supplementary Text S2/S7. 1,758,721 parameters. |
-| [C · Pooled head](03-pooled-head.svg) | proposed | Replaces `[CLS]`-only pooling with `[CLS] ⊕ mean ⊕ max`. |
+| [B · Paper's Conv1D module](02-paper-conv1d.svg) | **built, benchmarked** | Adds the multi-scale Conv1D module between the embeddings and the Transformer, per Supplementary Text S2/S7. 1,758,721 parameters. |
+| [C · Pooled head](03-pooled-head.svg) | **built, benchmark running** | Replaces `[CLS]`-only pooling with `[CLS] ⊕ mean ⊕ max` (`pooling="cls_mean_max"`). |
 | [D · Parallel hybrid](04-parallel-hybrid.svg) | proposed | Runs the pretrained encoder and the motif scanner side by side and fuses them late. |
 
 ## Why this ladder

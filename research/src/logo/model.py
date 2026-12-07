@@ -351,6 +351,14 @@ class LogoForSequenceClassification(nn.Module):
         self.num_labels = num_labels
         self.encoder = LogoEncoder(config, vocab_size, pad_id)
         self.dropout = nn.Dropout(max(config.hidden_dropout_prob, 0.1))
+        self.pooling = config.pooling
+        if self.pooling == "cls_mean_max":
+            # Rung C (03-pooled-head.svg): [CLS] + masked mean + masked max -> 768 -> 256 -> GELU -> 1
+            self.pool_proj = nn.Linear(config.hidden_size * 3, config.hidden_size)
+            nn.init.normal_(self.pool_proj.weight, std=0.02)
+            nn.init.zeros_(self.pool_proj.bias)
+        else:
+            self.pool_proj = None
         self.classifier = nn.Linear(config.hidden_size, num_labels)
         nn.init.normal_(self.classifier.weight, std=0.02)
         nn.init.zeros_(self.classifier.bias)
@@ -396,9 +404,23 @@ class LogoForSequenceClassification(nn.Module):
         labels: Optional[torch.Tensor] = None,
     ) -> dict:
         h = self.encoder(input_ids, attention_mask)
-        # [CLS] pooling: "the final hidden vector of the [CLS] token as the
-        # aggregated representation for classification tasks".
-        pooled = self.dropout(h[:, 0])
+        if self.pooling == "cls_mean_max":
+            cls_vec = h[:, 0]
+            if attention_mask is not None:
+                mask = attention_mask.to(dtype=h.dtype).unsqueeze(-1)  # (B, T, 1)
+                mean_vec = (h * mask).sum(dim=1) / mask.sum(dim=1).clamp(min=1.0)
+                max_vec = h.masked_fill(
+                    attention_mask.unsqueeze(-1) == 0, float("-inf")
+                ).max(dim=1).values
+            else:
+                mean_vec = h.mean(dim=1)
+                max_vec = h.max(dim=1).values
+            combined = torch.cat([cls_vec, mean_vec, max_vec], dim=-1)  # (B, 3H)
+            pooled = F.gelu(self.pool_proj(self.dropout(combined)))     # (B, H)
+        else:
+            # [CLS] pooling: "the final hidden vector of the [CLS] token as the
+            # aggregated representation for classification tasks".
+            pooled = self.dropout(h[:, 0])
         logits = self.classifier(pooled)
         out = {"logits": logits}
         if labels is not None:

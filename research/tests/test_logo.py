@@ -708,3 +708,77 @@ def test_conv_config_survives_a_json_round_trip():
     cfg = LogoConfig(conv_kernel_sizes=(2, 3, 5))
     back = LogoConfig(**json.loads(json.dumps(cfg.to_dict() if hasattr(cfg, "to_dict") else cfg.__dict__)))
     assert tuple(back.conv_kernel_sizes) == (2, 3, 5)
+
+
+# ---------------------------------------------------------------------------
+# Rung C: Pooled classification head (docs/architecture/03-pooled-head.svg)
+# ---------------------------------------------------------------------------
+
+def test_pooled_head_forward_shapes_and_param_count():
+    tok = KmerTokenizer(3)
+    x = torch.randint(5, tok.vocab_size, (4, 32))
+    mask = torch.ones_like(x)
+    y = torch.tensor([0, 1, 0, 1])
+
+    cfg_cls = LogoConfig(kmer=3, pooling="cls")
+    cfg_pool = LogoConfig(kmer=3, pooling="cls_mean_max")
+    m_cls = LogoForSequenceClassification(cfg_cls, tok.vocab_size, num_labels=1, pad_id=tok.pad_id)
+    m_pool = LogoForSequenceClassification(cfg_pool, tok.vocab_size, num_labels=1, pad_id=tok.pad_id)
+
+    out = m_pool(input_ids=x, attention_mask=mask, labels=y)
+    assert out["logits"].shape == (4, 1)
+    assert out["loss"].ndim == 0
+    # 768 -> 256 projection adds 768*256 + 256 = 196,864 params over [CLS]-only
+    diff = sum(p.numel() for p in m_pool.parameters()) - sum(p.numel() for p in m_cls.parameters())
+    assert diff == 256 * 3 * 256 + 256
+
+
+def test_pooled_head_padding_positions_are_masked():
+    """Padded tokens (attention_mask=0) must not affect mean or max pooling."""
+    torch.manual_seed(0)
+    tok = KmerTokenizer(3)
+    cfg = LogoConfig(kmer=3, pooling="cls_mean_max")
+    m = LogoForSequenceClassification(cfg, tok.vocab_size, num_labels=1, pad_id=tok.pad_id)
+    m.eval()
+    core = torch.randint(5, tok.vocab_size, (2, 16))
+    x1 = torch.cat([core, torch.full((2, 8), tok.pad_id)], dim=1)
+    x2 = torch.cat([core, torch.full((2, 8), 25)], dim=1)
+    mask = torch.cat([torch.ones(2, 16, dtype=torch.long), torch.zeros(2, 8, dtype=torch.long)], dim=1)
+    with torch.no_grad():
+        o1 = m(input_ids=x1, attention_mask=mask)["logits"]
+        o2 = m(input_ids=x2, attention_mask=mask)["logits"]
+    assert torch.allclose(o1, o2, atol=1e-5)
+
+
+def test_pooled_head_loads_stage1_checkpoint(tmp_path):
+    """Stage-1 MLM checkpoint loads cleanly into Rung C with zero re-pretraining."""
+    tok = KmerTokenizer(3)
+    mlm = LogoForMaskedLM(LogoConfig(kmer=3), tok.vocab_size, tok.pad_id)
+    ck = tmp_path / "ck.pt"
+    torch.save({"model_state_dict": mlm.state_dict()}, ck)
+    clf = LogoForSequenceClassification.from_pretrained_encoder(
+        str(ck), LogoConfig(kmer=3, pooling="cls_mean_max"), tok.vocab_size, num_labels=1
+    )
+    for (n1, p1), (n2, p2) in zip(mlm.encoder.named_parameters(), clf.encoder.named_parameters()):
+        assert n1 == n2
+        assert torch.equal(p1, p2)
+
+
+def test_pooled_head_rejects_invalid_pooling_name():
+    with pytest.raises(ValueError):
+        LogoConfig(pooling="invalid_pool")
+
+
+def test_pooled_head_can_overfit_a_tiny_set():
+    torch.manual_seed(0)
+    tok = KmerTokenizer(3)
+    cfg = LogoConfig(kmer=3, pooling="cls_mean_max")
+    model = LogoForSequenceClassification(cfg, tok.vocab_size, num_labels=1, pad_id=tok.pad_id)
+    seqs = ["ACGT" * 15, "TTTT" * 15, "ACGT" * 15, "TTTT" * 15]
+    ds = SequenceClassificationDataset(seqs, [1, 0, 1, 0], tok, max_length=22)
+    batch = classification_collate([ds[i] for i in range(4)])
+    opt = torch.optim.AdamW(model.parameters(), lr=3e-3)
+    for _ in range(100):
+        out = model(**batch)
+        out["loss"].backward(); opt.step(); opt.zero_grad(set_to_none=True)
+    assert float(out["loss"].detach()) < 0.05

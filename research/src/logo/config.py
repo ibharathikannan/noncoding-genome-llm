@@ -71,6 +71,10 @@ class LogoConfig:
     # pretraining would break the Table S1 parity check in
     # describe_parameter_budget(). Set it to (2, 3, 5) for a downstream model.
     conv_kernel_sizes: Optional[Sequence[int]] = None
+    # Downstream sequence pooling strategy (Rung C, docs/architecture/03-pooled-head.svg).
+    # "cls" reproduces the paper's [CLS]-only head; "cls_mean_max" concatenates
+    # [CLS], masked mean-pool, and masked max-pool (3H -> H -> GELU -> num_labels).
+    pooling: str = "cls"
     tie_mlm_decoder: bool = True        # MLM decoder tied to input embedding
 
     # --- MLM objective (BERT recipe, kept by LOGO) --------------------
@@ -105,6 +109,10 @@ class LogoConfig:
         probs = self.mask_replace_prob + self.random_replace_prob
         if probs > 1.0 + 1e-9:
             raise ValueError("mask_replace_prob + random_replace_prob exceeds 1.0")
+        if self.pooling not in ("cls", "cls_mean_max"):
+            raise ValueError(
+                f"pooling must be 'cls' or 'cls_mean_max'; got {self.pooling!r}"
+            )
 
     # --- derived ---------------------------------------------------------
     @property
