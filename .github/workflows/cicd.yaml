@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main  # Triggers the pipeline when you push to main branch
+  # Lets a run be retriggered from the Actions tab without an empty commit.
+  # Needed the first time the ACR secrets are added: the secrets are read at
+  # run time, so a run that already failed for want of them has to be started
+  # again, and "Re-run all jobs" is not available on every run state.
+  workflow_dispatch:
 
 jobs:
   build-and-deploy:
@@ -13,7 +18,34 @@ jobs:
     - name: Checkout Code
       uses: actions/checkout@v4
 
-    # 2. Log in to Azure Container Registry (ACR)
+    # 2. Say plainly when the credentials are simply absent.
+    #
+    # Without this, a missing secret surfaces as a bare docker/login-action
+    # failure whose log says only that authentication failed -- which reads
+    # like a wrong password or a registry outage, and sent one investigation
+    # looking at the registry rather than at the repository settings. An empty
+    # secret is a configuration state, not an auth failure, and it is worth one
+    # step to tell them apart. Read through env rather than interpolated into
+    # the script, so the values never reach the shell's command line.
+    - name: Check registry credentials are configured
+      env:
+        ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+        ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+      run: |
+        missing=""
+        [ -z "$ACR_USERNAME" ] && missing="$missing ACR_USERNAME"
+        [ -z "$ACR_PASSWORD" ] && missing="$missing ACR_PASSWORD"
+        if [ -n "$missing" ]; then
+          echo "::error::Missing repository secret(s):$missing -- add them under"
+          echo "::error::Settings > Secrets and variables > Actions, as repository"
+          echo "::error::secrets (not environment secrets; this job declares no"
+          echo "::error::environment). Values come from:"
+          echo "::error::  az acr credential show --name mlprojectdocker"
+          exit 1
+        fi
+        echo "Both registry secrets are present."
+
+    # 3. Log in to Azure Container Registry (ACR)
     - name: Log in to Azure Container Registry
       uses: docker/login-action@v3
       with:
@@ -21,7 +53,7 @@ jobs:
         username: ${{ secrets.ACR_USERNAME }}
         password: ${{ secrets.ACR_PASSWORD }}
 
-    # 3. Build the Docker Image and push it to your registry
+    # 4. Build the Docker Image and push it to your registry
     #
     # The repository name must match the image the Web App is configured to
     # run. It did not: this built p8-dashboard:latest while the Web App runs
