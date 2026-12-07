@@ -75,6 +75,10 @@ class LogoConfig:
     # "cls" reproduces the paper's [CLS]-only head; "cls_mean_max" concatenates
     # [CLS], masked mean-pool, and masked max-pool (3H -> H -> GELU -> num_labels).
     pooling: str = "cls"
+    # Classification head architecture: "auto" keeps backward compatibility
+    # ("linear" for "cls", "mlp" for "cls_mean_max"); setting "linear" or "mlp"
+    # explicitly isolates pooling from head capacity in control ablations.
+    head_type: str = "auto"
     tie_mlm_decoder: bool = True        # MLM decoder tied to input embedding
 
     # --- MLM objective (BERT recipe, kept by LOGO) --------------------
@@ -112,6 +116,10 @@ class LogoConfig:
         if self.pooling not in ("cls", "cls_mean_max"):
             raise ValueError(
                 f"pooling must be 'cls' or 'cls_mean_max'; got {self.pooling!r}"
+            )
+        if self.head_type not in ("auto", "linear", "mlp"):
+            raise ValueError(
+                f"head_type must be 'auto', 'linear', or 'mlp'; got {self.head_type!r}"
             )
 
     # --- derived ---------------------------------------------------------

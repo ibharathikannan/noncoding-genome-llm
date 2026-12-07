@@ -352,14 +352,23 @@ class LogoForSequenceClassification(nn.Module):
         self.encoder = LogoEncoder(config, vocab_size, pad_id)
         self.dropout = nn.Dropout(max(config.hidden_dropout_prob, 0.1))
         self.pooling = config.pooling
-        if self.pooling == "cls_mean_max":
-            # Rung C (03-pooled-head.svg): [CLS] + masked mean + masked max -> 768 -> 256 -> GELU -> 1
-            self.pool_proj = nn.Linear(config.hidden_size * 3, config.hidden_size)
+        resolved_head = (
+            ("mlp" if self.pooling == "cls_mean_max" else "linear")
+            if config.head_type == "auto"
+            else config.head_type
+        )
+        self.head_type = resolved_head
+        in_dim = config.hidden_size * 3 if self.pooling == "cls_mean_max" else config.hidden_size
+        if resolved_head == "mlp":
+            # 2-layer GELU MLP head: in_dim -> H -> GELU -> num_labels
+            self.pool_proj = nn.Linear(in_dim, config.hidden_size)
             nn.init.normal_(self.pool_proj.weight, std=0.02)
             nn.init.zeros_(self.pool_proj.bias)
+            self.classifier = nn.Linear(config.hidden_size, num_labels)
         else:
+            # 1-layer linear head: in_dim -> num_labels
             self.pool_proj = None
-        self.classifier = nn.Linear(config.hidden_size, num_labels)
+            self.classifier = nn.Linear(in_dim, num_labels)
         nn.init.normal_(self.classifier.weight, std=0.02)
         nn.init.zeros_(self.classifier.bias)
         self.freeze_encoder = freeze_encoder
@@ -415,12 +424,15 @@ class LogoForSequenceClassification(nn.Module):
             else:
                 mean_vec = h.mean(dim=1)
                 max_vec = h.max(dim=1).values
-            combined = torch.cat([cls_vec, mean_vec, max_vec], dim=-1)  # (B, 3H)
-            pooled = F.gelu(self.pool_proj(self.dropout(combined)))     # (B, H)
+            rep = torch.cat([cls_vec, mean_vec, max_vec], dim=-1)  # (B, 3H)
         else:
             # [CLS] pooling: "the final hidden vector of the [CLS] token as the
             # aggregated representation for classification tasks".
-            pooled = self.dropout(h[:, 0])
+            rep = h[:, 0]  # (B, H)
+        if self.pool_proj is not None:
+            pooled = F.gelu(self.pool_proj(self.dropout(rep)))     # (B, H)
+        else:
+            pooled = self.dropout(rep)
         logits = self.classifier(pooled)
         out = {"logits": logits}
         if labels is not None:

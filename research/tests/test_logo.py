@@ -782,3 +782,37 @@ def test_pooled_head_can_overfit_a_tiny_set():
         out = model(**batch)
         out["loss"].backward(); opt.step(); opt.zero_grad(set_to_none=True)
     assert float(out["loss"].detach()) < 0.05
+
+
+def test_head_type_controls_param_counts_and_shapes():
+    """Explicit head_type isolates pooling from MLP head capacity for Rung C controls."""
+    tok = KmerTokenizer(3)
+    x = torch.randint(5, tok.vocab_size, (3, 24))
+    mask = torch.ones_like(x)
+
+    def nparams(pooling, head_type):
+        m = LogoForSequenceClassification(
+            LogoConfig(kmer=3, pooling=pooling, head_type=head_type),
+            tok.vocab_size, num_labels=1, pad_id=tok.pad_id,
+        )
+        assert m(input_ids=x, attention_mask=mask)["logits"].shape == (3, 1)
+        return sum(p.numel() for p in m.parameters())
+
+    cls_lin = nparams("cls", "linear")
+    cls_mlp = nparams("cls", "mlp")
+    pool_lin = nparams("cls_mean_max", "linear")
+    pool_mlp = nparams("cls_mean_max", "mlp")
+
+    assert nparams("cls", "auto") == cls_lin
+    assert nparams("cls_mean_max", "auto") == pool_mlp
+    # [CLS] MLP adds 256*256 + 256 = 65,792 params over [CLS] linear
+    assert cls_mlp - cls_lin == 256 * 256 + 256
+    # Pooled linear adds 2*256 = 512 params over [CLS] linear (768->1 vs 256->1)
+    assert pool_lin - cls_lin == 512
+    # Pooled MLP adds 768*256 + 256 = 196,864 params over [CLS] linear
+    assert pool_mlp - cls_lin == 768 * 256 + 256
+
+
+def test_head_type_rejects_invalid_name():
+    with pytest.raises(ValueError):
+        LogoConfig(head_type="invalid_head")
