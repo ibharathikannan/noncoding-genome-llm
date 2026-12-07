@@ -1,3 +1,11 @@
 timestamp,git_sha,rung,arm,dataset,checkpoint,seed,folds,total_params,auroc,auprc,f1,mcc,collapsed_folds,elapsed_seconds,note
 2026-12-07T07:55:58,a36ecb9,Rung-A,logo_pretrained_cls,data/promoters_chr22_shuf3.csv,runs/chr22-3mer-long/checkpoint.pt,42,10,905729,0.6493,0.6589,0.6277,0.2286,0,24516.06,isolated_pooling
 2026-12-07T07:55:58,a36ecb9,Rung-C,logo_pretrained_pooled,data/promoters_chr22_shuf3.csv,runs/chr22-3mer-long/checkpoint.pt,42,10,1102593,0.766,0.7667,0.6968,0.3754,0,800.39,isolated_pooling
+2026-12-07T08:14:39,a36ecb9,Rung-A,logo_pretrained_cls,data/promoters_chr22_shuf3.csv,runs/chr22-3mer-long/checkpoint.pt,43,10,905729,0.6441,0.6457,0.645,0.2164,1,568.55,isolated_pooling
+2026-12-07T08:14:39,a36ecb9,Rung-C,logo_pretrained_pooled,data/promoters_chr22_shuf3.csv,runs/chr22-3mer-long/checkpoint.pt,43,10,1102593,0.7735,0.7728,0.7172,0.4097,0,552.42,isolated_pooling
+2026-12-07T08:35:01,a36ecb9,Rung-A,logo_pretrained_cls,data/promoters_chr22_shuf3.csv,runs/chr22-3mer-long/checkpoint.pt,44,10,905729,0.6456,0.6527,0.6252,0.1754,1,606.52,isolated_pooling
+2026-12-07T08:35:01,a36ecb9,Rung-C,logo_pretrained_pooled,data/promoters_chr22_shuf3.csv,runs/chr22-3mer-long/checkpoint.pt,44,10,1102593,0.7637,0.7674,0.7001,0.3873,0,616.29,isolated_pooling
+2026-12-07T08:54:07,a36ecb9,Rung-A,logo_pretrained_cls,data/promoters_chr22_shuf3.csv,runs/chr22-3mer-long/checkpoint.pt,45,10,905729,0.6168,0.6117,0.6196,0.1511,2,557.94,isolated_pooling
+2026-12-07T08:54:07,a36ecb9,Rung-C,logo_pretrained_pooled,data/promoters_chr22_shuf3.csv,runs/chr22-3mer-long/checkpoint.pt,45,10,1102593,0.7389,0.7458,0.7039,0.3379,0,587.59,isolated_pooling
+2026-12-07T09:14:23,a36ecb9,Rung-A,logo_pretrained_cls,data/promoters_chr22_shuf3.csv,runs/chr22-3mer-long/checkpoint.pt,46,10,905729,0.6497,0.6397,0.6469,0.2201,0,570.01,isolated_pooling
+2026-12-07T09:14:23,a36ecb9,Rung-C,logo_pretrained_pooled,data/promoters_chr22_shuf3.csv,runs/chr22-3mer-long/checkpoint.pt,46,10,1102593,0.7671,0.7751,0.7118,0.3935,0,645.74,isolated_pooling
