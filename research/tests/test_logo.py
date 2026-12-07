@@ -816,3 +816,96 @@ def test_head_type_controls_param_counts_and_shapes():
 def test_head_type_rejects_invalid_name():
     with pytest.raises(ValueError):
         LogoConfig(head_type="invalid_head")
+
+
+# ---------------------------------------------------------------------------
+# Rung D: Parallel hybrid (docs/architecture/04-parallel-hybrid.svg)
+# ---------------------------------------------------------------------------
+
+def test_hybrid_forward_shapes_and_width_matched_cnn_budget():
+    from logo.hybrid import LogoHybridForSequenceClassification
+
+    tok = KmerTokenizer(3)
+    x = torch.randint(5, tok.vocab_size, (4, 32))
+    mask = torch.ones_like(x)
+    y = torch.tensor([0, 1, 0, 1])
+
+    hybrid = LogoHybridForSequenceClassification(
+        LogoConfig(kmer=3), tok.vocab_size, num_labels=1, pad_id=tok.pad_id
+    )
+    out = hybrid(input_ids=x, attention_mask=mask, labels=y)
+    assert out["logits"].shape == (4, 1)
+    assert out["loss"].ndim == 0
+
+    # Width-matched 1D CNN control (E=256, F=296) matches hybrid params within 0.5%
+    cnn_wide = CNN1DForSequenceClassification(
+        tok.vocab_size, num_labels=1, pad_id=tok.pad_id,
+        config=CNN1DConfig(embedding_size=256, num_filters=296, kernel_sizes=(3, 5, 7)),
+    )
+    n_hybrid = sum(p.numel() for p in hybrid.parameters())
+    n_wide = sum(p.numel() for p in cnn_wide.parameters())
+    assert abs(n_hybrid - n_wide) / n_hybrid < 0.005
+
+
+def test_hybrid_padding_positions_are_masked():
+    from logo.hybrid import LogoHybridForSequenceClassification
+
+    torch.manual_seed(0)
+    tok = KmerTokenizer(3)
+    m = LogoHybridForSequenceClassification(
+        LogoConfig(kmer=3), tok.vocab_size, num_labels=1, pad_id=tok.pad_id
+    ).eval()
+    core = torch.randint(5, tok.vocab_size, (2, 16))
+    x1 = torch.cat([core, torch.full((2, 8), tok.pad_id)], dim=1)
+    x2 = torch.cat([core, torch.full((2, 8), 25)], dim=1)
+    mask = torch.cat([torch.ones(2, 16, dtype=torch.long), torch.zeros(2, 8, dtype=torch.long)], dim=1)
+    with torch.no_grad():
+        o1 = m(input_ids=x1, attention_mask=mask)["logits"]
+        o2 = m(input_ids=x2, attention_mask=mask)["logits"]
+    assert torch.allclose(o1, o2, atol=1e-5)
+
+
+def test_hybrid_branch_freezing_ablations():
+    from logo.hybrid import LogoHybridForSequenceClassification
+
+    tok = KmerTokenizer(3)
+    x = torch.randint(5, tok.vocab_size, (4, 24))
+    mask = torch.ones_like(x)
+    y = torch.tensor([0, 1, 0, 1])
+
+    m_flogo = LogoHybridForSequenceClassification(
+        LogoConfig(kmer=3), tok.vocab_size, pad_id=tok.pad_id, freeze_logo=True
+    )
+    m_flogo.train()
+    assert not m_flogo.logo_encoder.training
+    assert all(not p.requires_grad for p in m_flogo.logo_encoder.parameters())
+    assert all(p.requires_grad for p in m_flogo.cnn_convs.parameters())
+    m_flogo(input_ids=x, attention_mask=mask, labels=y)["loss"].backward()
+    assert all(p.grad is None for p in m_flogo.logo_encoder.parameters())
+    assert any(p.grad is not None and p.grad.abs().sum() > 0 for p in m_flogo.cnn_convs.parameters())
+
+    m_fcnn = LogoHybridForSequenceClassification(
+        LogoConfig(kmer=3), tok.vocab_size, pad_id=tok.pad_id, freeze_cnn=True
+    )
+    m_fcnn.train()
+    assert not m_fcnn.cnn_convs.training
+    assert all(not p.requires_grad for p in m_fcnn.cnn_convs.parameters())
+    assert all(p.requires_grad for p in m_fcnn.logo_encoder.parameters())
+    m_fcnn(input_ids=x, attention_mask=mask, labels=y)["loss"].backward()
+    assert all(p.grad is None for p in m_fcnn.cnn_convs.parameters())
+    assert any(p.grad is not None and p.grad.abs().sum() > 0 for p in m_fcnn.logo_encoder.parameters())
+
+
+def test_hybrid_loads_stage1_checkpoint(tmp_path):
+    from logo.hybrid import LogoHybridForSequenceClassification
+
+    tok = KmerTokenizer(3)
+    mlm = LogoForMaskedLM(LogoConfig(kmer=3), tok.vocab_size, tok.pad_id)
+    ck = tmp_path / "ck.pt"
+    torch.save({"model_state_dict": mlm.state_dict()}, ck)
+    hyb = LogoHybridForSequenceClassification.from_pretrained_encoder(
+        str(ck), LogoConfig(kmer=3), tok.vocab_size, num_labels=1, pad_id=tok.pad_id
+    )
+    for (n1, p1), (n2, p2) in zip(mlm.encoder.named_parameters(), hyb.logo_encoder.named_parameters()):
+        assert n1 == n2
+        assert torch.equal(p1, p2)

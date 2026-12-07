@@ -2,6 +2,7 @@
 
 from .baselines import CNN1DConfig, CNN1DForSequenceClassification
 from .config import FinetuneConfig, LogoConfig, PretrainConfig
+from .hybrid import LogoHybridForSequenceClassification
 from .model import (
     LogoEmbeddings,
     LogoEncoder,
@@ -22,6 +23,7 @@ __all__ = [
     "LogoEncoder",
     "LogoForMaskedLM",
     "LogoForSequenceClassification",
+    "LogoHybridForSequenceClassification",
     "LogoLayer",
     "PretrainConfig",
     "count_parameters",

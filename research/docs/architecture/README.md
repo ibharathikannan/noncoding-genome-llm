@@ -13,8 +13,8 @@ a correct figure. `preview.html` shows all four side by side in a browser.
 | --- | --- | --- |
 | [A · As implemented](01-as-implemented.svg) | **built, benchmarked** | The LOGO encoder with a `[CLS]` head. Attention only, no convolution. 905,729 parameters. |
 | [B · Paper's Conv1D module](02-paper-conv1d.svg) | **built, benchmarked** | Adds the multi-scale Conv1D module between the embeddings and the Transformer, per Supplementary Text S2/S7. 1,758,721 parameters. |
-| [C · Pooled head](03-pooled-head.svg) | **built, benchmarked** | Replaces `[CLS]`-only pooling with `[CLS] ⊕ mean ⊕ max` (`pooling="cls_mean_max"`). 1,102,593 parameters. |
-| [D · Parallel hybrid](04-parallel-hybrid.svg) | proposed | Runs the pretrained encoder and the motif scanner side by side and fuses them late. |
+| [C · Pooled head](03-pooled-head.svg) | **built, benchmarked** | Replaces `[CLS]`-only pooling with `[CLS] ⊕ mean ⊕ max` (`pooling="cls_mean_max"`). 906,241 params (linear, 0.7775 AUROC) / 1,102,593 params (MLP, 0.7618 AUROC). |
+| [D · Parallel hybrid](04-parallel-hybrid.svg) | **built, benchmarked** | Runs pretrained pooled LOGO and 1D CNN motif scanner side by side with linear late fusion (1,172,481 params, 0.8359 AUROC), frozen-branch ablations, and width-matched 1D CNN control (0.9131 AUROC). |
 
 ## Why this ladder
 
