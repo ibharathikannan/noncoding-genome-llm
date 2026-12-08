@@ -6,3 +6,8 @@ scikit-learn>=1.4
 
 # notebooks/LOGO_P8_Control_Center.ipynb only (Colab already has these)
 matplotlib>=3.8
+pandas>=2.0
+
+# scripts/run_ntv2_comparator.py: Priority 2 Nucleotide Transformer v2 (50M) comparator
+transformers==4.49.0
+safetensors>=0.4
