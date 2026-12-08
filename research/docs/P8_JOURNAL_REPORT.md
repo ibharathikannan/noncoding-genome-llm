@@ -1,12 +1,20 @@
 # Composition Shortcuts and Verbatim Train–Test Leakage in a Widely Used Enhancer Benchmark: A Controlled Audit Using Compact Genomic Language Models
 
-**Bharathikannan Ilanchezhiyan**<sup>1,\*</sup>
+**Bharathikannan Ilanchezhiyan**<sup>1,*</sup>
 
 <sup>1</sup> Institute of Systems Science, National University of Singapore, Singapore
 
-<sup>\*</sup>Corresponding author
+<sup>*</sup>Corresponding author
 
 **Article Type:** Original Research Article
+
+**Complete Detail of Each Author** *(required by the template — complete before submission)*
+
+- **Name:** Bharathikannan Ilanchezhiyan
+- **Highest Qualification:** *to be completed*
+- **Post/Rank:** Student, Master of Technology in Artificial Intelligence Systems, Institute of Systems Science, National University of Singapore — *course year to be completed*
+- **Affiliation with postal address:** *to be completed*
+- **Email / ORCID:** *to be completed*
 
 ---
 
@@ -162,11 +170,17 @@ Two further observations follow. First, readout design transfers across model sc
 
 ### 3.5 Figures
 
-**Figure 1:** `iEnhancer-2L` leakage and composition audit. Left: composition-only baselines against published methods. Right: raw-versus-deduplicated AUROC per arm for Layers 1 and 2, showing inflation scaling with model capacity and leaked fraction. *(`research/docs/figures/fig1_enhancer_leakage_audit.png`)*
+![fig](figures/fig1_enhancer_leakage_audit.png)
 
-**Figure 2:** Promoter architecture and readout ladder on composition-matched `shuf3` negatives under ten-fold pair-grouped cross-validation, from the 67-parameter composition control at chance through readout variants to the whole-genome foundation model. *(`research/docs/figures/fig2_promoter_architecture_ladder.png`)*
+**Figure 1:** `iEnhancer-2L` leakage and composition audit. Left: composition-only baselines against published methods. Right: raw-versus-deduplicated AUROC per arm for Layers 1 and 2, showing inflation scaling with model capacity and leaked fraction.
 
-**Figure 3:** Label-budget curves across four external benchmarks at 100, 250, 500 and full supervision, with degenerate-fold points marked. *(`research/docs/figures/fig3_low_label_curves.png`)*
+![fig](figures/fig2_promoter_architecture_ladder.png)
+
+**Figure 2:** Promoter architecture and readout ladder on composition-matched `shuf3` negatives under ten-fold pair-grouped cross-validation, from the 67-parameter composition control at chance through readout variants to the whole-genome foundation model.
+
+![fig](figures/fig3_low_label_curves.png)
+
+**Figure 3:** Label-budget curves across four external benchmarks at 100, 250, 500 and full supervision, with degenerate-fold points marked.
 
 ---
 
