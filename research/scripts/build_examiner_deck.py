@@ -171,11 +171,15 @@ para(tf, "A controlled audit using capacity-graded models, from 67 parameters "
 
 tf = box(s, M, Inches(4.75), CW, Inches(1.6))
 para(tf, "Bharathikannan Ilanchezhiyan", size=19, bold=True, first=True,
-     space_after=4)
-para(tf, "Master of Technology in Artificial Intelligence Systems", size=15,
-     color=MUTED, space_after=2)
-para(tf, "Institute of Systems Science, National University of Singapore",
-     size=15, color=MUTED, space_after=12)
+     space_after=2)
+para(tf, "Institute of Systems Science, National University of Singapore  ·  "
+         "MTech (Artificial Intelligence Systems)", size=14, color=MUTED,
+     space_after=10)
+para(tf, "Matthew Chin Heng Chua  ·  Nguyen Quoc Khanh Le", size=16,
+     bold=True, space_after=2)
+para(tf, "Department of Biomedical Informatics, Yong Loo Lin School of Medicine, "
+         "NUS  ·  Taipei Medical University", size=14, color=MUTED,
+     space_after=14)
 para(tf, "Project P8  ·  Examiner presentation", size=13, bold=True,
      color=ACCENT, space_after=0)
 done(s, "Project P8. The work started as a reimplementation study of a genomic language model on an 8 GB consumer GPU. The constraint turned out to be the useful part: it forced a protocol built on small, capacity-graded controls, and those controls are what surfaced two defects in a benchmark the field has been using for a decade.")
