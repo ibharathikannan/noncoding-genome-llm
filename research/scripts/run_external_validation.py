@@ -83,7 +83,11 @@ ARM_LABELS = {
 }
 
 PUBLISHED_BASELINES = {
-    "enhancer_layer1": "iEnhancer-2L (Liu et al. 2016): Acc 73.00%, MCC 0.460, AUC 0.8062 | iEnhancer-EL (2018): AUC 0.8173 | Tan et al. (2019): Acc 75.50%, MCC 0.510, AUC 0.7704",
+    # Liu et al. (2016) report NO independent test set: iEnhancer-2L is evaluated
+    # by jackknife on the 2,968-sequence benchmark (Table 1), so its figures are
+    # not comparable to the independent-set numbers below. The 400-sequence
+    # independent set comes from iEnhancer-EL (Liu et al. 2018).
+    "enhancer_layer1": "iEnhancer-2L (Liu et al. 2016, jackknife on benchmark, not this test set): Acc 76.89%, MCC 0.54, AUC 0.85 | iEnhancer-EL (2018): AUC 0.8173 | Tan et al. (2019): Acc 75.50%, MCC 0.510, AUC 0.7704",
     "methyl_5hmC_Hsapiens": "MaskDNA-PGD (2023): Acc 94.97%, MCC 0.8993, AUC 0.9772",
     "methyl_6mA_Hsapiens": "MaskDNA-PGD (2023): Acc 89.99%, MCC 0.7992, AUC 0.9633",
     "methyl_4mC_Scerevisiae": "MaskDNA-PGD (2023): Acc 71.13%, MCC 0.4230, AUC 0.7763",
