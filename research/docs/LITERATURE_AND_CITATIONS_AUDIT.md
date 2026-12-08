@@ -1,0 +1,47 @@
+# Literature Priority & Exact Citations Audit (`iEnhancer-2L` Leakage & Summary Numbers)
+
+**Date:** 8 December 2026  
+**Scope:** (1) Check whether the 100/100 verbatim strong-enhancer train/test overlap in `iEnhancer-2L` has been reported in published literature; (2) document what the original papers claim about redundancy removal (`CD-HIT`); (3) lock exact citations for every benchmark number in `FINAL_RESEARCH_SUMMARY.md`.
+
+---
+
+## 1. Literature Search Summary (Web / PubMed / bioRxiv / GitHub)
+
+Five targeted queries were executed on 8 December 2026:
+1. `"iEnhancer-2L" "data leakage" OR "train-test leakage" OR "test set leakage" OR "overlapping sequences"`
+2. `"iEnhancer-EL" "independent test" "duplicate" OR "overlap" OR "leakage" OR "redundant"`
+3. `"iEnhancer" "100" "strong" "training" "independent" "duplicate" OR "leakage" OR "identical"`
+4. `"iEnhancer-2L" "duplicated" OR "duplicates" OR "identical sequences" OR "exact match"`
+5. `"iEnhancer-EL" "duplicated" OR "duplicates" OR "identical sequences" OR "in the training set"`
+
+### Outcome
+- **No published paper surfaced reporting the 100/100 verbatim strong-enhancer train/test overlap** in `iEnhancer-2L` / `iEnhancer-EL`.
+- Instead, the literature consistently repeats that **`CD-HIT` (`cd-hit-est`, `< 80%` pairwise sequence identity)** was applied by Liu et al. (2016, *Bioinformatics* 32:362–369; 2018, *Bioinformatics* 34:3835–3842) to remove redundancy and construct a strictly unseen 400-sequence independent test set (`100` strong, `100` weak, `200` non-enhancer).
+- **Pre-submission caveat:** Web search summaries do not exhaustively index full-text supplementary notes or GitHub issue threads. Before journal submission, perform a final manual Google Scholar / EuropePMC full-text check for `"iEnhancer-2L"` combined with `"leakage"`, `"100 strong"`, and `"duplicate"`.
+
+---
+
+## 2. What the Original Papers Claim About Redundancy & Independent Evaluation
+
+- **Liu et al. (2016, `iEnhancer-2L`, *Bioinformatics* 32(3):362–369) & Liu et al. (2018, `iEnhancer-EL`, *Bioinformatics* 34(22):3835–3842):** Constructed the 2,968-sequence training benchmark (`1,484` enhancers = `742` strong + `742` weak; `1,484` non-enhancers) and the 400-sequence independent test set (`100` strong, `100` weak, `200` non-enhancers), reporting `CD-HIT` redundancy filtering (`< 80%` sequence identity).
+- **Tan, Le, Yeh & Chua (2019, *Cells* 8(7):767, Section 3.1, p. 5):** Inherited the `iEnhancer-2L` / `iEnhancer-EL` dataset verbatim without re-checking train/test sequence identity and relied on the independent test set as their primary unbiased evaluation:
+  > *"The dataset used in this study was taken from Liu et al. [11] and subsequently also used in later published works [10,12–14]... In our study, we have opted to rely mainly on the first, the independent dataset test... While this would affect the model selection process to obtain the best model, it does not compromise the final evaluation of the selected model, which is based on the independent dataset."*
+
+### Three-Source Empirical Verification of the 100/100 Verbatim Overlap
+The exact 100/100 strong-enhancer overlap (0/100 weak, 0/200 non-enhancer) was independently verified across three public copies of the benchmark:
+1. **Tan et al. (2019) official repositories:** `tkokkeng/DeployEnhancerModel/data/enhancer.csv` (1,484 training positives) vs. `tkokkeng/KE5006-AppliedResearch/DataExploration/preprocessing1.ipynb` (Cell 62 output showing `indep_df.iloc[0]` = `ATGCTGCCAGAAGGAAAAGGGGTGGAATTAATGAAACTGGAAGGTT...`, which appears verbatim in `enhancer.csv`).
+2. **`chen-bioinfo/iEnhancer-ELM`:** `For the first dataset/dataset/original_enhancer_{train,ind}.txt` — `100` exact train/test duplicates.
+3. **`lftxd1/iEnhancer-DLRA`:** `datasets/{strong,weak,non}_{train,test}.txt` — `100/100` `strong_test` sequences appear verbatim in `strong_train`, and `1,484/1,484` training positives match Tan et al.'s `enhancer.csv` verbatim.
+
+---
+
+## 3. Exact Citations for Summary Numbers
+
+| Number in `FINAL_RESEARCH_SUMMARY.md` | Exact Source |
+| :--- | :--- |
+| **`0.6714`** (Tan et al. Layer 2 AUC) | Tan, Le, Yeh & Chua (*Cells* 2019, 8(7):767), **Table 7 (p. 10) & Table 8 (p. 12)**: Layer 2 `Ours` — Acc `68.49%`, MCC `0.312`, Sn `83.15%`, Sp `45.61%`, AUC **`67.14%`**. |
+| **`0.7704`** (Tan et al. Layer 1 AUC) | Tan, Le, Yeh & Chua (*Cells* 2019, 8(7):767), **Table 7 (p. 10) & Table 8 (p. 12)**: Layer 1 `Ours` — Acc `75.50%`, MCC `0.510`, Sn `75.5%`, Sp `76.0%`, AUC **`77.04%`**. |
+| **`0.8173`** (`iEnhancer-EL` Layer 1 AUC) | Tan, Le, Yeh & Chua (*Cells* 2019, 8(7):767), **Table 8 (p. 12)** citing Liu et al. (2018): Acc `74.75%`, MCC `0.496`, AUC **`81.73%`**. |
+| **`0.2372`** (Ungrouped `shuf3` Comp-LR AUROC) | **`research/src/logo/train.py` (lines 326–330)** (`stratified_folds` docstring documenting ungrouped 10-fold CV composition-only logistic regression on `promoters_chr22_shuf3.csv`, unit-tested in `research/tests/test_logo.py`). |
+| **`0.8727`** (Unshuffled chr22 Comp-LR AUROC) | `research/runs/chr22-3mer-long/baseline_suite.json` (`composition_lr` on `promoters_chr22.csv`). |
+| **`0.1540`** (Stage-1 chr22 eval MLM accuracy) | `research/runs/chr22-3mer-long/history.json` (step `9000`, `eval_mlm_accuracy = 0.154002`). |
