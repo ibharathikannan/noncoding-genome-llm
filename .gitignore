@@ -35,3 +35,9 @@ next-env.d.ts
 # Course-supplied P8 briefing document. Same reasoning as research/docs/*.pdf:
 # its copyright is not ours to publish.
 /docs/*.docx
+
+# Assembled submission folder. Every file in it is a copy of something tracked
+# here, plus a `git archive` zip of this repository - so it is disposable and a
+# zip of the repo does not belong inside the repo.
+#   python research/scripts/assemble_submission.py
+/submission/
