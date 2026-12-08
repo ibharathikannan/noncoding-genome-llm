@@ -1,0 +1,92 @@
+{
+  "enhancer_layer1": {
+    "raw": {
+      "train_n": 2968,
+      "test_n": 400,
+      "gc_only_auroc": 0.8148,
+      "comp67_auroc": 0.8166,
+      "comp67_auprc": 0.8135,
+      "comp67_acc": 0.76,
+      "comp67_f1": 0.7576,
+      "comp67_mcc": 0.5201
+    },
+    "dedup_train": {
+      "train_n": 2868,
+      "test_n": 400,
+      "gc_only_auroc": 0.8148,
+      "comp67_auroc": 0.8133,
+      "comp67_auprc": 0.81,
+      "comp67_acc": 0.745,
+      "comp67_f1": 0.7358,
+      "comp67_mcc": 0.4912
+    }
+  },
+  "enhancer_layer2": {
+    "raw": {
+      "train_n": 1484,
+      "test_n": 200,
+      "gc_only_auroc": 0.6231,
+      "comp67_auroc": 0.6903,
+      "comp67_auprc": 0.6501,
+      "comp67_acc": 0.615,
+      "comp67_f1": 0.6316,
+      "comp67_mcc": 0.2309
+    },
+    "dedup_train": {
+      "train_n": 1384,
+      "test_n": 200,
+      "gc_only_auroc": 0.6231,
+      "comp67_auroc": 0.6715,
+      "comp67_auprc": 0.6294,
+      "comp67_acc": 0.615,
+      "comp67_f1": 0.5792,
+      "comp67_mcc": 0.2334
+    }
+  },
+  "methyl_5hmC_Hsapiens": {
+    "raw": {
+      "train_n": 2344,
+      "test_n": 2344,
+      "gc_only_auroc": 0.5725,
+      "comp67_auroc": 0.7924,
+      "comp67_auprc": 0.7455,
+      "comp67_acc": 0.7137,
+      "comp67_f1": 0.7179,
+      "comp67_mcc": 0.4277
+    }
+  },
+  "methyl_6mA_Hsapiens": {
+    "raw": {
+      "train_n": 18336,
+      "test_n": 18334,
+      "gc_only_auroc": 0.6386,
+      "comp67_auroc": 0.8103,
+      "comp67_auprc": 0.801,
+      "comp67_acc": 0.734,
+      "comp67_f1": 0.733,
+      "comp67_mcc": 0.468
+    },
+    "dedup_train": {
+      "train_n": 18335,
+      "test_n": 18334,
+      "gc_only_auroc": 0.6386,
+      "comp67_auroc": 0.8103,
+      "comp67_auprc": 0.8009,
+      "comp67_acc": 0.734,
+      "comp67_f1": 0.733,
+      "comp67_mcc": 0.468
+    }
+  },
+  "methyl_4mC_Scerevisiae": {
+    "raw": {
+      "train_n": 1980,
+      "test_n": 1978,
+      "gc_only_auroc": 0.5432,
+      "comp67_auroc": 0.615,
+      "comp67_auprc": 0.6155,
+      "comp67_acc": 0.5875,
+      "comp67_f1": 0.5807,
+      "comp67_mcc": 0.175
+    }
+  }
+}
