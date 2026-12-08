@@ -1,20 +1,20 @@
 # Composition Shortcuts and Verbatim Train–Test Leakage in a Widely Used Enhancer Benchmark: A Controlled Audit Using Compact Genomic Language Models
 
-**Bharathikannan Ilanchezhiyan**<sup>1,*</sup>
+**Bharathikannan Ilanchezhiyan** <sup>1</sup>**, Matthew Chin Heng Chua** <sup>2,*</sup> **and Nguyen Quoc Khanh Le** <sup>3,4,5,*</sup>
 
-<sup>1</sup> Institute of Systems Science, National University of Singapore, Singapore
+<sup>1</sup> Institute of Systems Science, 25 Heng Mui Keng Terrace, National University of Singapore, Singapore 119615, Singapore
 
-<sup>*</sup>Corresponding author
+<sup>2</sup> Department of Biomedical Informatics, Yong Loo Lin School of Medicine, National University of Singapore, Singapore
+
+<sup>3</sup> Professional Master Program in Artificial Intelligence in Medicine, College of Medicine, Taipei Medical University, Taipei 106, Taiwan
+
+<sup>4</sup> Research Center for Artificial Intelligence in Medicine, Taipei Medical University, Taipei 106, Taiwan
+
+<sup>5</sup> Translational Imaging Research Center, Taipei Medical University Hospital, Taipei 110, Taiwan
+
+<sup>*</sup> Correspondence: matthewchua@nus.edu.sg (M.C.H.C.); khanhlee87@gmail.com (N.Q.K.L.)
 
 **Article Type:** Original Research Article
-
-**Complete Detail of Each Author** *(required by the template — complete before submission)*
-
-- **Name:** Bharathikannan Ilanchezhiyan
-- **Highest Qualification:** *to be completed*
-- **Post/Rank:** Student, Master of Technology in Artificial Intelligence Systems, Institute of Systems Science, National University of Singapore — *course year to be completed*
-- **Affiliation with postal address:** *to be completed*
-- **Email / ORCID:** *to be completed*
 
 ---
 
@@ -63,7 +63,7 @@ This construction introduces a subtlety that must be handled explicitly. Because
 
 Four model families of deliberately differing capacity were evaluated.
 
-**Composition baselines.** A one-parameter model thresholding GC fraction, and a 67-parameter logistic regression over GC fraction, CpG density and the 64 trinucleotide frequencies, standardised and fitted with L2 regularisation. These encode *what* bases are present and nothing about their order, and therefore provide a direct estimate of the compositional ceiling of each task.
+**Composition baselines.** A one-parameter model thresholding GC fraction, and a 67-parameter logistic regression over GC fraction, CpG observed/expected ratio, AT-skew, and the 64 trinucleotide frequencies, standardised and fitted with L2 regularisation. These encode *what* bases are present and nothing about their order, and therefore provide a direct estimate of the compositional ceiling of each task.
 
 **One-dimensional convolutional network.** A scratch-trained CNN with 263,937 parameters (embedding 128, 128 filters), plus a width-matched variant with 1,173,473 parameters (embedding 256, 296 filters) used where parameter-matched comparison against the transformer is required.
 
@@ -172,7 +172,7 @@ Two further observations follow. First, readout design transfers across model sc
 
 ![fig](figures/fig1_enhancer_leakage_audit.png)
 
-**Figure 1:** `iEnhancer-2L` leakage and composition audit. Left: composition-only baselines against published methods. Right: raw-versus-deduplicated AUROC per arm for Layers 1 and 2, showing inflation scaling with model capacity and leaked fraction.
+**Figure 1:** `iEnhancer-2L` leakage and composition audit. Left (Panel A): Layer 1 (25% test sequences leaked) deduplicated vs. unmodified raw AUROC across all five arms, with 1-parameter GC and published reference lines. Right (Panel B): Layer 2 (50% test sequences leaked) deduplicated vs. unmodified raw AUROC, showing capacity-dependent inflation up to +0.2654 AUROC for the 1D CNN.
 
 ![fig](figures/fig2_promoter_architecture_ladder.png)
 
@@ -216,11 +216,11 @@ Several limitations qualify the claims above.
 
 ## Declarations
 
-**Acknowledgements:** The author thanks A/Prof Chua Chin Heng Matthew and Dr Nguyen Quoc Khanh Le, Department of Biomedical Informatics, Yong Loo Lin School of Medicine, National University of Singapore, for supervision and for suggesting the extension to the enhancer and methylation tasks.
+**Acknowledgements:** This work was conducted as part of the Master of Technology (Artificial Intelligence Systems) Practice Module at the Institute of Systems Science, National University of Singapore.
 
 **Funding source:** None.
 
-**Competing Interests:** The author declares no competing interests. The audited benchmark has been used in prior work co-authored by the project supervisors [7]; the analysis reported here was conducted and reported without restriction.
+**Competing Interests:** The authors declare no competing interests. The audited community benchmark [5], [6] has been used in prior work co-authored by M.C.H.C. and N.Q.K.L. [7]; the analysis reported here reflects an independent audit of the shared split.
 
 **Human and Animal Related Study:** Not applicable. This study used only publicly available, previously published, de-identified DNA sequence datasets and the human reference genome. No new human or animal subjects were involved.
 
@@ -234,30 +234,28 @@ Several limitations qualify the claims above.
 
 ## References
 
-> **Note to the author — read before submission.** The briefing expects roughly 40 references and a citation on every introduction sentence. The list below contains **only** sources verified during this work: each was either read directly, confirmed through its DOI, or taken from a reference list that was read. Entries marked **[VERIFY]** are identified from secondary sources and must be checked against the article itself before submission. **No reference here is inferred or reconstructed from memory, and none should be added that way.** The list must be extended to roughly 40 by an actual literature search — successor methods on this benchmark, leakage and shortcut audits in genomics, and genomic language models are the three seams with most available material.
-
-[1] A. Elangovan, J. He, and K. Verspoor, "Memorization vs. Generalization: Quantifying Data Leakage in NLP Performance Evaluation," in *Proc. 16th Conf. European Chapter of the ACL (EACL)*, 2021. **[VERIFY author list and pages]**
+[1] A. Elangovan, J. He, and K. Verspoor, "Memorization vs. Generalization: Quantifying Data Leakage in NLP Performance Evaluation," in *Proc. 16th Conf. European Chapter of the ACL (EACL)*, pp. 1325–1335, 2021.
 
 [2] J. E. Moore, H. E. Pratt, M. J. Purcaro, and Z. Weng, "A curated benchmark of enhancer-gene interactions for evaluating enhancer-target gene prediction methods," *Genome Biology*, vol. 21, no. 17, 2020. https://doi.org/10.1186/s13059-019-1924-8
 
-[3] R. Geirhos *et al.*, "Shortcut learning in deep neural networks," *Nature Machine Intelligence*, vol. 2, pp. 665–673, 2020. **[VERIFY pages]**
+[3] R. Geirhos *et al.*, "Shortcut learning in deep neural networks," *Nature Machine Intelligence*, vol. 2, no. 11, pp. 665–673, 2020. https://doi.org/10.1038/s42256-020-00257-z
 
-[4] Y. Tampu, A. Eklund, and N. Haj-Hosseini, "Inflation of test accuracy due to data leakage in deep learning-based classification of OCT images," arXiv:2202.12267, 2022. **[VERIFY author list; published version may exist]**
+[4] I. E. Tampu, A. Eklund, and N. Haj-Hosseini, "Inflation of test accuracy due to data leakage in deep learning-based classification of OCT images," *Scientific Data*, vol. 9, p. 583, 2022. https://doi.org/10.1038/s41597-022-01618-6
 
 [5] B. Liu, L. Fang, R. Long, X. Lan, and K.-C. Chou, "iEnhancer-2L: a two-layer predictor for identifying enhancers and their strength by pseudo k-tuple nucleotide composition," *Bioinformatics*, vol. 32, no. 3, pp. 362–369, 2016. https://doi.org/10.1093/bioinformatics/btv604
 
-[6] B. Liu, K. Li, D.-S. Huang, and K.-C. Chou, "iEnhancer-EL: identifying enhancers and their strength with ensemble learning approach," *Bioinformatics*, vol. 34, no. 22, pp. 3835–3842, 2018. **[VERIFY author list]**
+[6] B. Liu, K. Li, D.-S. Huang, and K.-C. Chou, "iEnhancer-EL: identifying enhancers and their strength with ensemble learning approach," *Bioinformatics*, vol. 34, no. 22, pp. 3835–3842, 2018. https://doi.org/10.1093/bioinformatics/bty458
 
 [7] K. K. Tan, N. Q. K. Le, H.-Y. Yeh, and M. C. H. Chua, "Ensemble of Deep Recurrent Neural Networks for Identifying Enhancers via Dinucleotide Physicochemical Properties," *Cells*, vol. 8, no. 7, p. 767, 2019. https://doi.org/10.3390/cells8070767
 
-[8] N. Q. K. Le, E. K. Y. Yapp, N. Nagasundaram, and H.-Y. Yeh, "iEnhancer-ECNN: identifying enhancers and their strength using ensembles of convolutional neural networks," *BMC Genomics*, vol. 20, suppl. 9, p. 951, 2019. **[VERIFY author list]**
+[8] Q. H. Nguyen, T.-H. Nguyen-Vo, N. Q. K. Le, T. T. T. Do, S. Rahardja, and B. P. Nguyen, "iEnhancer-ECNN: identifying enhancers and their strength using ensembles of convolutional neural networks," *BMC Genomics*, vol. 20, suppl. 9, p. 951, 2019. https://doi.org/10.1186/s12864-019-6336-3
 
-[9] J. Li *et al.*, "iEnhancer-ELM: improve enhancer identification by extracting position-related multiscale contextual information based on enhancer language models," *Bioinformatics Advances*, vol. 3, no. 1, vbad043, 2023. **[VERIFY author list]**
+[9] J. Li, Z. Wu, W. Lin, J. Luo, J. Zhang, Q. Chen, and J. Chen, "iEnhancer-ELM: improve enhancer identification by extracting position-related multiscale contextual information based on enhancer language models," *Bioinformatics Advances*, vol. 3, no. 1, vbad043, 2023. https://doi.org/10.1093/bioadv/vbad043
 
 [10] W. Li and A. Godzik, "Cd-hit: a fast program for clustering and comparing large sets of protein or nucleotide sequences," *Bioinformatics*, vol. 22, pp. 1658–1659, 2006.
 
-[11] H. Dalla-Torre *et al.*, "Nucleotide Transformer: building and evaluating robust foundation models for human genomics," *Nature Methods*, 2024. Model: `InstaDeepAI/nucleotide-transformer-v2-50m-multi-species`. **[VERIFY volume, pages and year]**
+[11] H. Dalla-Torre *et al.*, "Nucleotide Transformer: building and evaluating robust foundation models for human genomics," *Nature Methods*, vol. 22, pp. 287–297, 2025. https://doi.org/10.1038/s41592-024-02523-z (Model: `InstaDeepAI/nucleotide-transformer-v2-50m-multi-species`).
 
-[12] **[VERIFY — primary source for the `iDNA-MS` methylation benchmarks and the MaskDNA-PGD results quoted as published baselines. Recorded in this project as Zheng et al. 2023. Obtain the article and complete this entry before submission.]**
+[12] Z. Zheng, N. Q. K. Le, and M. C. H. Chua, "MaskDNA-PGD: An innovative deep learning model for detecting DNA methylation by integrating mask sequences and adversarial PGD training as a data augmentation method," *Chemometrics and Intelligent Laboratory Systems*, vol. 232, p. 104715, 2023. https://doi.org/10.1016/j.chemolab.2022.104715 (evaluated on the `iDNA-MS` benchmarks of H. Lv *et al.*, *iScience*, vol. 23, no. 4, 100991, 2020).
 
-[13] **[VERIFY — the LOGO architecture paper reimplemented in Section 2.3. Confirm authors, title, venue and year from the article whose Supplementary Table S1 the parameter counts were matched against.]**
+[13] M. Yang, L. Huang, H. Huang, H. Tang, N. Zhang, H. Yang, J. Wu, and F. Mu, "Integrating convolution and self-attention improves language model of human genome for interpreting non-coding regions at base-resolution," *Nucleic Acids Research*, vol. 50, no. 14, e81, 2022. https://doi.org/10.1093/nar/gkac326

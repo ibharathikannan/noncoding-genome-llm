@@ -42,7 +42,8 @@ function runs(text, base = {}) {
 }
 
 const P = (text, opts = {}) => new Paragraph({
-  children: runs(text), alignment: AlignmentType.JUSTIFIED,
+  children: runs(text),
+  alignment: ragged ? AlignmentType.LEFT : AlignmentType.JUSTIFIED,
   spacing: { after: 120, line: 259 }, ...opts,
 });
 
@@ -88,6 +89,7 @@ function imageParagraph(rel){
   });
 }
 
+let ragged = true;             // front matter, then again in References
 const kids = [];
 const wide = [];               // parallel to kids: true = must span both columns
 let splitAt = null;
@@ -132,7 +134,12 @@ for (let i = 0; i < lines.length; i++) {
     }));
     continue;
   }
-  if ((m = L.match(/^## (.+)$/))) { push(new Paragraph({ text: m[1], heading: HeadingLevel.HEADING_1 })); continue; }
+  if ((m = L.match(/^## (.+)$/))) {
+    ragged = /^(Abstract|References|Declarations)$/i.test(m[1]) ? /References/i.test(m[1]) : ragged;
+    if (/^Abstract$/i.test(m[1])) ragged = false;
+    if (/^References$/i.test(m[1])) ragged = true;
+    push(new Paragraph({ text: m[1], heading: HeadingLevel.HEADING_1 })); continue;
+  }
   if ((m = L.match(/^### (.+)$/))) { push(new Paragraph({ text: m[1], heading: HeadingLevel.HEADING_2 })); continue; }
   if ((m = L.match(/^(\d+)\.\s+(.+)$/))) {
     push(new Paragraph({ children: runs(m[2]), numbering: { reference: "num", level: 0 },
