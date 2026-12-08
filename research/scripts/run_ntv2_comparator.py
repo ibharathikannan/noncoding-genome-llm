@@ -231,7 +231,7 @@ def render_markdown(payload: dict) -> str:
     L = [
         "# Priority 2: Strong Pretrained Comparator (Nucleotide Transformer v2 50M)",
         "",
-        f"- **Model:** `{payload['model_id']}` (~53.8M encoder params, whole-genome pretrained)",
+        f"- **Model:** `{payload['model_id']}` (53.5M encoder params, whole-genome pretrained)",
         f"- **LR grid:** `{payload['lr_grid']}` | **Batch size:** `{payload['batch_size']}`",
         "",
     ]

@@ -1,6 +1,6 @@
 # Priority 2: Strong Pretrained Comparator (Nucleotide Transformer v2 50M)
 
-- **Model:** `InstaDeepAI/nucleotide-transformer-v2-50m-multi-species` (~53.8M encoder params, whole-genome pretrained)
+- **Model:** `InstaDeepAI/nucleotide-transformer-v2-50m-multi-species` (53.5M encoder params, whole-genome pretrained)
 - **LR grid:** `[3e-05, 0.0001, 0.0003]` | **Batch size:** `32`
 
 ## 1. Chr22 `shuf3` Promoters (10-fold pair-grouped CV)
