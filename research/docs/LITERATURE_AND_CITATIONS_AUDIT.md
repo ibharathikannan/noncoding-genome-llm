@@ -23,8 +23,8 @@ Five targeted queries were executed on 8 December 2026:
 
 ## 2. What the Original Papers Claim About Redundancy & Independent Evaluation
 
-- **Liu et al. (2016, `iEnhancer-2L`, *Bioinformatics* 32(3):362–369) & Liu et al. (2018, `iEnhancer-EL`, *Bioinformatics* 34(22):3835–3842):** Constructed the 2,968-sequence training benchmark (`1,484` enhancers = `742` strong + `742` weak; `1,484` non-enhancers) and the 400-sequence independent test set (`100` strong, `100` weak, `200` non-enhancers), reporting `CD-HIT` redundancy filtering (`< 80%` sequence identity).
-- **Tan, Le, Yeh & Chua (2019, *Cells* 8(7):767, Section 3.1, p. 5):** Inherited the `iEnhancer-2L` / `iEnhancer-EL` dataset verbatim without re-checking train/test sequence identity and relied on the independent test set as their primary unbiased evaluation:
+- **Liu et al. (2016, `iEnhancer-2L`, *Bioinformatics* 32(3):362–369) & Liu et al. (2018, `iEnhancer-EL`, *Bioinformatics* 34(22):3835–3842) — Dataset Source:** Originators of the `iEnhancer-2L` benchmark (`2,968` training sequences = `742` strong + `742` weak + `1,484` non-enhancers) and the `400`-sequence independent test set (`100` strong, `100` weak, `200` non-enhancers), reporting `CD-HIT` redundancy filtering (`< 80%` sequence identity).
+- **Tan, Le, Yeh & Chua (2019, *Cells* 8(7):767, Section 3.1, p. 5) — Downstream Method Evaluated on `iEnhancer-2L`:** Our supervisors' prior work evaluated a deep CNN/RNN ensemble on Liu et al.'s community benchmark (inheriting the published split verbatim) and relied on the independent test set as their primary evaluation:
   > *"The dataset used in this study was taken from Liu et al. [11] and subsequently also used in later published works [10,12–14]... In our study, we have opted to rely mainly on the first, the independent dataset test... While this would affect the model selection process to obtain the best model, it does not compromise the final evaluation of the selected model, which is based on the independent dataset."*
 
 ### Three-Source Empirical Verification of the 100/100 Verbatim Overlap

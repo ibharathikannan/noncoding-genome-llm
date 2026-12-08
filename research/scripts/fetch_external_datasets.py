@@ -1,10 +1,12 @@
 """Download and verify Priority 1 external datasets (Enhancer 2019 & DNA Methylation 2023).
 
 Sources:
-1. Enhancer (Tan et al., Cells 2019 — iEnhancer-2L benchmark):
+1. Enhancer (`iEnhancer-2L` benchmark — Liu et al., Bioinformatics 2016, 32(3):362-369;
+   independent test set in Liu et al., Bioinformatics 2018, 34(22):3835-3842; also evaluated
+   by Tan, Le, Yeh & Chua, Cells 2019, 8(7):767):
    - Sequences: lftxd1/iEnhancer-DLRA/datasets/{strong,weak,non}_{train,test}.txt
    - Cross-checked (100% sequence-set match on the 1,484 positive enhancers) against
-     tkokkeng/DeployEnhancerModel/data/enhancer.csv (Tan et al. 2019 official repo).
+     tkokkeng/DeployEnhancerModel/data/enhancer.csv (Tan et al. 2019 repo).
 2. DNA Methylation (Zheng et al., Chemom. Intell. Lab. Syst. 2023 — MaskDNA-PGD / iDNA-MS):
    - Direct from willyzzz/MaskDNA-PGD/data/DNA_MS/tsv/{5hmC/5hmC_H.sapiens, 6mA/6mA_H.sapiens, 4mC/4mC_S.cerevisiae}/{train,test}.tsv
 

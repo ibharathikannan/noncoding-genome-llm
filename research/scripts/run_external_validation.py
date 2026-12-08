@@ -2,7 +2,7 @@
 """Priority 1: External validation & low-label sample-efficiency benchmark.
 
 Evaluates five controlled arms on independent downstream DNA benchmarks:
-  - enhancer_layer1          (Tan et al., Cells 2019 — iEnhancer-2L, 200 bp, dedup train)
+  - enhancer_layer1          (iEnhancer-2L benchmark — Liu et al. 2016/2018; 200 bp, dedup train)
   - methyl_5hmC_Hsapiens     (Zheng et al., 2023 — MaskDNA-PGD / iDNA-MS, 41 nt)
   - methyl_6mA_Hsapiens      (Zheng et al., 2023 — MaskDNA-PGD / iDNA-MS, 41 nt, dedup train)
   - methyl_4mC_Scerevisiae   (Zheng et al., 2023 — MaskDNA-PGD / iDNA-MS, 41 nt)
@@ -83,7 +83,7 @@ ARM_LABELS = {
 }
 
 PUBLISHED_BASELINES = {
-    "enhancer_layer1": "Tan et al. (2019): Acc 75.50%, MCC 0.510, AUC 0.7704 | iEnhancer-EL: AUC 0.8173",
+    "enhancer_layer1": "iEnhancer-2L (Liu et al. 2016): Acc 73.00%, MCC 0.460, AUC 0.8062 | iEnhancer-EL (2018): AUC 0.8173 | Tan et al. (2019): Acc 75.50%, MCC 0.510, AUC 0.7704",
     "methyl_5hmC_Hsapiens": "MaskDNA-PGD (2023): Acc 94.97%, MCC 0.8993, AUC 0.9772",
     "methyl_6mA_Hsapiens": "MaskDNA-PGD (2023): Acc 89.99%, MCC 0.7992, AUC 0.9633",
     "methyl_4mC_Scerevisiae": "MaskDNA-PGD (2023): Acc 71.13%, MCC 0.4230, AUC 0.7763",
