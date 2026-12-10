@@ -164,10 +164,10 @@ bar.line.fill.background(); bar.shadow.inherit = False
 
 tf = box(s, M, Inches(1.75), CW, Inches(2.6))
 para(tf, "Composition Shortcuts and Verbatim Train–Test Leakage "
-         "in a Widely Used Enhancer Benchmark", size=38, bold=True, font=HEAD,
+         "in the iEnhancer-2L Benchmark", size=38, bold=True, font=HEAD,
      space_after=10, first=True, line=1.0)
-para(tf, "A controlled audit using capacity-graded models, from 67 parameters "
-         "to 53.5 million", size=20, color=MUTED, space_after=0, line=1.1)
+para(tf, "A capacity-graded audit, from one parameter to a foundation model",
+     size=20, color=MUTED, space_after=0, line=1.1)
 
 tf = box(s, M, Inches(4.75), CW, Inches(1.6))
 para(tf, "Bharathikannan Ilanchezhiyan", size=19, bold=True, first=True,
@@ -258,8 +258,8 @@ rich(tf, [("On Layer 2 the published split makes the CNN beat the transformer "
      size=17, bullet=True, space_after=16)
 rich(tf, [("We also report where our own method ", False, INK),
           ("fails", True, INK),
-          (" — consistent negative transfer on all three methylation "
-           "benchmarks — as a control on the protocol itself.",
+          (" — negative transfer at every label budget on two of three "
+           "methylation benchmarks — as a control on the protocol itself.",
            False, INK)], size=17, space_after=0)
 done(s, "The three headline numbers. If the examiners remember one slide, this is it. Flag early that the ranking reversal is the practically important consequence, not the inflation figure itself, and that we also report a result unfavourable to our own method.")
 
@@ -403,9 +403,10 @@ tf = box(s, M, y + Inches(0.34), CW, Inches(2.6))
 para(tf, "Three properties matter for how this should be read", size=15,
      bold=True, color=ACCENT, space_after=12, first=True)
 rich(tf, [("Reproducible, not a bad download.", True, INK),
-          (" The identical 100/100 overlap is present in three independently "
-           "maintained public copies, including the official repository of a "
-           "prior published study.", False, INK)],
+          (" The identical 100/100 overlap is present in a second, "
+           "independently maintained public copy — the official repository of "
+           "a prior published study — and a third copy confirms the training "
+           "partition matches ours exactly.", False, INK)],
      size=16.5, bullet=True, space_after=10)
 rich(tf, [("Exact duplicates only.", True, INK),
           (" An 8-mer Jaccard sweep finds every non-duplicate test sequence "
@@ -559,13 +560,14 @@ rich(tf, [("Pretraining on 1.6% of the human genome (masked-token accuracy "
 para(tf, "The advantage disappears as labels increase.", size=16, italic=True,
      color=MUTED, space_after=22)
 
-para(tf, "IT HURTS, CONSISTENTLY", size=12, bold=True, color=WARN,
+para(tf, "IT HURTS, OR IT DOES NOTHING", size=12, bold=True, color=WARN,
      space_after=10)
-rich(tf, [("On all three methylation benchmarks the same pretraining produces "
-           "", False, INK), ("negative transfer", True, WARN),
-          (" against an architecturally identical scratch control: 6mA "
-           "−0.0381 to −0.0066, 4mC −0.0314 to −0.0575, "
-           "5hmC −0.1160 at the 250-label budget.", False, INK)],
+rich(tf, [("On two of the three methylation benchmarks the same pretraining "
+           "produces ", False, INK), ("negative transfer", True, WARN),
+          (" at every label budget against an architecturally identical "
+           "scratch control: 6mA −0.0381 to −0.0066 and 4mC −0.0314 to "
+           "−0.0575. The third, 5hmC, is a null rather than a harm: the two "
+           "are within 0.0033 at three of the four budgets.", False, INK)],
      size=16, space_after=10)
 rich(tf, [("Chromosome-22 language-model statistics do not transfer to 41-nt "
            "site-centred methylation. ", False, INK),
@@ -592,7 +594,7 @@ rich(tf, [("Tokenisation may matter more than scale at short windows.", True,
            "by corpus, scale, tokenisation and architecture at once — "
            "stated as an observation, not a conclusion.", False, INK)],
      size=14.5, space_after=0)
-done(s, "A deliberate control on our own credibility. If the protocol only ever produced findings flattering to our method, it would be worth less. Pretraining on chromosome 22 helps in exactly one regime and produces consistent negative transfer on all three methylation benchmarks. Both come from the same machinery.")
+done(s, "A deliberate control on our own credibility. If the protocol only ever produced findings flattering to our method, it would be worth less. Pretraining on chromosome 22 helps in exactly one regime and produces negative transfer at every budget on two of the three methylation benchmarks, and no measurable benefit on the third. Both come from the same machinery.")
 
 # =========================================================================
 # 12 — figure 3
@@ -602,7 +604,7 @@ y = title(s, "Label-budget curves across four benchmarks",
           kicker="Control on our own method  ·  Figure 3")
 picture(s, "fig3_low_label_curves.png", y + Inches(0.05), Inches(4.6),
         "100, 250, 500 and full supervision. The pretrained model's advantage "
-        "is confined to the smallest enhancer budget; on the three methylation "
+        "is confined to the smallest enhancer budget; on the 6mA and 4mC "
         "panels the scratch control wins in almost every case. Degenerate "
         "folds are marked rather than averaged away.")
 done(s, "Note the degenerate folds are marked rather than averaged. An arm with a collapsed fold has a meaningless mean, not a weak one, and averaging it away would have hidden the fold-collapse problem that the pooled readout later fixed.")
@@ -680,8 +682,8 @@ rich(tf, [("iEnhancer-2L Layer 1 is largely composition-solvable", True, INK),
      size=16.5, bullet=True, space_after=12)
 rich(tf, [("All 100 strong test enhancers are verbatim in training", True,
            INK),
-          (" — across three public redistributions, exact duplicates "
-           "only.", False, INK)], size=16.5, bullet=True, space_after=12)
+          (" — reproduced from a second, independently maintained "
+           "redistribution; exact duplicates only.", False, INK)], size=16.5, bullet=True, space_after=12)
 rich(tf, [("The inflation is capacity-dependent and reverses rankings", True,
            INK),
           (" — +0.0033 at 67 parameters, +0.2654 at 264K.", False, INK)],

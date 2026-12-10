@@ -54,6 +54,18 @@
      run as the four series above. */
   --color-reference: #6d28d9;
 
+  /* Nucleotides. Used only for rendering sequence: never as a chart series,
+     because a base is an identity, not a measure. The four hues follow the
+     convention readers already know from genome browsers (A green, C blue,
+     G amber, T red) but are stepped down to sit on a light surface without
+     shouting -- each clears 4.5:1 on #ffffff, so the letter stays legible as
+     text and the colour is a second cue rather than the only one. */
+  --color-base-a: #157f3b;
+  --color-base-c: #1b63c2;
+  --color-base-g: #96620a;
+  --color-base-t: #c0392b;
+  --color-base-n: #5a6b84;
+
   /* Status. Reserved for state, never reused as "series 5"; always shipped
      with an icon and a text label, never colour alone. Each clears 4.5:1 on
      both light surfaces, so it is legible as text and not only as a fill. */

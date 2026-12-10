@@ -1,0 +1,125 @@
+{
+  "k": 8,
+  "near_duplicate_threshold": 0.5,
+  "layers": {
+    "enhancer_layer1": {
+      "exact_overlap": {
+        "train_n": 2968,
+        "test_n": 400,
+        "n_duplicated": 100,
+        "fraction_of_test": 0.25,
+        "duplicated_by_label": {
+          "1": 100
+        },
+        "test_by_label": {
+          "0": 200,
+          "1": 200
+        }
+      },
+      "jaccard_sweep": {
+        "k": 8,
+        "n_non_duplicate_test": 300,
+        "max_jaccard": 0.4296,
+        "median_jaccard": 0.0304,
+        "min_jaccard": 0.0187,
+        "n_at_or_above_threshold": 0,
+        "threshold": 0.5,
+        "all_below_threshold": true
+      }
+    },
+    "enhancer_layer2": {
+      "exact_overlap": {
+        "train_n": 1484,
+        "test_n": 200,
+        "n_duplicated": 100,
+        "fraction_of_test": 0.5,
+        "duplicated_by_label": {
+          "1": 100
+        },
+        "test_by_label": {
+          "0": 100,
+          "1": 100
+        }
+      },
+      "jaccard_sweep": {
+        "k": 8,
+        "n_non_duplicate_test": 100,
+        "max_jaccard": 0.1656,
+        "median_jaccard": 0.0245,
+        "min_jaccard": 0.0186,
+        "n_at_or_above_threshold": 0,
+        "threshold": 0.5,
+        "all_below_threshold": true
+      }
+    }
+  },
+  "redistributions": {
+    "primary": {
+      "source": "lftxd1/iEnhancer-DLRA",
+      "provides": "both partitions",
+      "layer1": {
+        "train_n": 2968,
+        "test_n": 400,
+        "n_duplicated": 100,
+        "fraction_of_test": 0.25,
+        "duplicated_by_label": {
+          "1": 100
+        },
+        "test_by_label": {
+          "0": 200,
+          "1": 200
+        }
+      },
+      "layer2": {
+        "train_n": 1484,
+        "test_n": 200,
+        "n_duplicated": 100,
+        "fraction_of_test": 0.5,
+        "duplicated_by_label": {
+          "1": 100
+        },
+        "test_by_label": {
+          "0": 100,
+          "1": 100
+        }
+      }
+    },
+    "independent_copy": {
+      "source": "chen-bioinfo/iEnhancer-ELM",
+      "provides": "both partitions",
+      "layer1": {
+        "train_n": 2968,
+        "test_n": 400,
+        "n_duplicated": 100,
+        "fraction_of_test": 0.25,
+        "duplicated_by_label": {
+          "1": 100
+        },
+        "test_by_label": {
+          "0": 200,
+          "1": 200
+        }
+      },
+      "layer2": {
+        "train_n": 1484,
+        "test_n": 200,
+        "n_duplicated": 100,
+        "fraction_of_test": 0.5,
+        "duplicated_by_label": {
+          "1": 100
+        },
+        "test_by_label": {
+          "0": 100,
+          "1": 100
+        }
+      }
+    },
+    "training_partition_only": {
+      "source": "tkokkeng/DeployEnhancerModel",
+      "provides": "training positives only",
+      "n_sequences": 1484,
+      "n_local_training_positives": 1484,
+      "identical_to_local_training_positives": true
+    }
+  }
+}

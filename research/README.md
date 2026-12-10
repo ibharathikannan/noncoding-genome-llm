@@ -30,11 +30,10 @@ Heng Matthew with A/Prof Nguyen Quoc Khanh Le (Taipei Medical University).
 | Composition-only control + degenerate-fold detection | done |
 | 1D CNN non-transformer baseline | done |
 | Test suite (60 tests) | passing |
-| Control-centre notebook (`notebooks/LOGO_P8_Control_Center.ipynb`) | done — executed, outputs committed, pipeline through to Hugging Face |
+| Control-centre notebook (`notebooks/P8_NonCoding_Genome_Benchmark_Audit.ipynb`) | done — executed, outputs committed, pipeline through to Hugging Face |
 | End-to-end run on real hg19 chr22 (9,000 steps, eval MLM 0.154) | done |
 | Local-context ceiling analysis (`analyse_mlm_ceiling.py`) | done |
 | EPDnew promoter benchmark (600 bp per Text S2; flanking, random, GC-matched, shuffled negatives) | done |
-| Teaching walkthrough (`docs/LOGO_WALKTHROUGH.md`) | done |
 | k-mer-preserving shuffled negatives (k=2,3,4) | done — k=3 is the usable order |
 | Group-aware CV so a derived negative never leaves its positive's fold | done |
 | Baseline suite on k=3 shuffled negatives (all five arms) | done |
@@ -89,7 +88,7 @@ curl -o data/genome/chr22.fa.gz \
 
 ### The notebook
 
-`notebooks/LOGO_P8_Control_Center.ipynb` is the one notebook and the whole
+`notebooks/P8_NonCoding_Genome_Benchmark_Audit.ipynb` is the one notebook and the whole
 project end to end, **committed with its outputs** so it can be read without
 being run: the paper and what its supplement actually specifies, the
 architecture, the data, both training stages, the controlled comparison, every
@@ -436,10 +435,9 @@ n=100 the 67-parameter composition baseline (0.6974 ± 0.0423) beats every
 network — the best of which manages 0.6433 ± 0.1729 — while being three times
 more stable.
 
-A longer treatment of all of this, written for someone new to the project, is in
-[`docs/LOGO_WALKTHROUGH.md`](docs/LOGO_WALKTHROUGH.md) — Part VIII, and in full
-in the 50-page handbook (`docs/handbook/*.md`, rendered by `docs/build_pdf.py`
-to `docs/P8_HANDBOOK.pdf`), whose Part V is this section with the derivations.
+A longer treatment of all of this, written for someone new to the project, is
+in [`docs/P8_PROJECT_EXPLAINED.md`](docs/P8_PROJECT_EXPLAINED.md), which walks
+the whole project end to end in semi-technical terms.
 
 ---
 
@@ -455,11 +453,10 @@ src/logo/
   train.py       pretrain / finetune / nested cross_validate, checkpoint-resume
   evaluate.py    metrics, fold aggregation, reference comparison tables
 docs/
-  LOGO_WALKTHROUGH.md  PyTorch -> transformers -> this code -> how to read a paper
-  handbook/*.md        the 50-page handbook, 31 chapters + 7 appendices (source)
-  build_pdf.py         markdown -> HTML -> PDF (headless Chrome via puppeteer-core)
+  P8_JOURNAL_REPORT.md       the paper, single markdown source for every build
+  P8_PROJECT_EXPLAINED.md    the project end to end, in semi-technical terms
 notebooks/
-  LOGO_P8_Control_Center.ipynb  the whole pipeline, executed, through to Hugging Face
+  P8_NonCoding_Genome_Benchmark_Audit.ipynb  the whole pipeline, executed, through to Hugging Face
 scripts/
   pretrain.py    stage 1 CLI
   finetune.py    stage 2 CLI, with --compare-random

@@ -54,7 +54,7 @@ How this still differs from the paper
     follows the worked example, and `test_supplementary_text_s1_worked_example`
     pins it. So this is not a deviation -- it is the reading the paper's own
     example supports. See the tokenisation notes in README, and
-    `docs/LOGO_WALKTHROUGH.md` section 2.2 for why the distinction decides the
+    `docs/P8_PROJECT_EXPLAINED.md` for why the distinction decides the
     ceiling of the pretraining task.
 
 So numbers from this dataset say whether pretraining helped *this* model on

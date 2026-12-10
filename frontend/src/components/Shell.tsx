@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { SidebarMotif } from "@/components/SidebarMotif";
 import { UserMenu } from "@/components/UserMenu";
 import { useAuth } from "@/lib/auth";
 import { APP_NAME } from "@/lib/config";
@@ -37,7 +38,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-sidebar-line px-5">
+        <SidebarMotif />
+        <div className="relative flex h-16 items-center justify-between border-b border-sidebar-line px-5">
           <Link href="/" onClick={() => setOpen(false)} aria-label={`${APP_NAME} home`} className="rounded-md text-sidebar-ink">
             <Logo />
           </Link>
@@ -50,7 +52,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        <nav className="scroll-thin-dark flex-1 space-y-6 overflow-y-auto px-3 py-5" aria-label="Main">
+        <nav className="scroll-thin-dark relative flex-1 space-y-6 overflow-y-auto px-3 py-5" aria-label="Main">
           {NAV_GROUPS.map((group) => {
             const items = visible.filter((item) => item.group === group);
             if (items.length === 0) return null;
@@ -84,7 +86,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <p className="border-t border-sidebar-line px-5 py-4 text-xs leading-relaxed text-sidebar-muted">
+        <p className="relative border-t border-sidebar-line px-5 py-4 text-xs leading-relaxed text-sidebar-muted">
           {APP_NAME} · NUS-ISS MTech AI Systems. Runs at reduced scale; reference figures are quoted,
           not reproduced.
         </p>

@@ -16,9 +16,11 @@ runs/**/*.log
 .exec/
 refs/_download/
 
-# Downloaded EPDnew annotation (18 MB) and anything built from it. Both are
-# reproducible: scripts/build_promoter_dataset.py fetches and rebuilds them.
+# Downloaded EPDnew annotation (18 MB), external benchmarks, and anything built
+# from them. Reproducible via scripts/build_promoter_dataset.py and
+# scripts/fetch_external_datasets.py.
 data/epdnew/
+data/external/
 data/promoters_*.csv
 build/
 

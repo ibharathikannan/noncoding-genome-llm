@@ -4,7 +4,9 @@ import {
   FlaskConical,
   GitCompareArrows,
   LayoutDashboard,
+  Microscope,
   Ruler,
+  SearchCheck,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
@@ -13,7 +15,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-export type NavGroup = "Pretraining" | "Predict" | "Reference" | "Administration" | "Account";
+export type NavGroup = "Findings" | "Pretraining" | "Predict" | "Reference" | "Administration" | "Account";
 
 export interface NavItem {
   label: string;
@@ -26,10 +28,12 @@ export interface NavItem {
 }
 
 /** Sidebar section order. A section with no visible items is not rendered. */
-export const NAV_GROUPS: NavGroup[] = ["Pretraining", "Predict", "Reference", "Administration", "Account"];
+export const NAV_GROUPS: NavGroup[] = ["Findings", "Pretraining", "Predict", "Reference", "Administration", "Account"];
 
 // Add a line here when you add a module (and a permission in backend/app/core/permissions.py).
 export const NAV_ITEMS: NavItem[] = [
+  { label: "What we found", href: "/findings", icon: Microscope, group: "Findings", permission: "p8:read" },
+  { label: "Leakage check", href: "/leakage", icon: SearchCheck, group: "Findings", permission: "p8:read" },
   { label: "Overview", href: "/", icon: LayoutDashboard, group: "Pretraining" },
   { label: "Runs", href: "/runs", icon: FlaskConical, group: "Pretraining", permission: "p8:read" },
   { label: "Scaling decisions", href: "/scaling", icon: SlidersHorizontal, group: "Pretraining", permission: "p8:read" },

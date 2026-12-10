@@ -184,6 +184,18 @@ export interface WindowScore {
   probability: number;
 }
 
+export interface CompositionControl {
+  name: string;
+  parameters: number;
+  probability: number;
+  prediction: string;
+  windows: number[];
+  gc: number;
+  cpg_oe: number;
+  cv_auroc: number | null;
+  cv_f1: number | null;
+}
+
 export interface PredictResponse {
   probability: number;
   prediction: string;
@@ -193,4 +205,5 @@ export interface PredictResponse {
   sequence_bp: number;
   inference_seconds: number;
   model: { source?: string | null; revision?: string | null; task?: string | null };
+  baseline?: CompositionControl | null;
 }

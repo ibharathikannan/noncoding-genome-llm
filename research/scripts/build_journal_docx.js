@@ -21,24 +21,38 @@ const TBL_PT   = 9;
 const IMG_MAXW = 600;                          // px at 96 dpi, spans both columns
 const IMG_MAXH = 380;
 
+const MATH_RE = /([ℝ∈∑Σ√∩∪⊕⊤𝟙ŷεσΔ→]+)/g;
+function pushStyledText(out, s, base) {
+  if (!s) return;
+  let last = 0, mm;
+  MATH_RE.lastIndex = 0;
+  while ((mm = MATH_RE.exec(s)) !== null) {
+    if (mm.index > last) out.push(new TextRun({ text: s.slice(last, mm.index), font: BODY, size: PT(BODY_PT), ...base }));
+    out.push(new TextRun({ text: mm[0], size: PT(BODY_PT), ...base, font: "Cambria Math" }));
+    last = mm.index + mm[0].length;
+  }
+  if (last < s.length) out.push(new TextRun({ text: s.slice(last), font: BODY, size: PT(BODY_PT), ...base }));
+}
+
 // ---- inline markdown -> TextRun[] -------------------------------------
 function runs(text, base = {}) {
   const out = [];
-  // links first, then bold / italic / code
-  const re = /(\[([^\]]+)\]\(([^)]+)\))|(\*\*([^*]+)\*\*)|(\*([^*]+)\*)|(`([^`]+)`)|(<sup>([^<]*)<\/sup>)/g;
+  // links first, then bold / italic / code / sup / sub
+  const re = /(\[([^\]]+)\]\(([^)]+)\))|(\*\*([^*]+)\*\*)|(\*([^*]+)\*)|(`([^`]+)`)|(<sup>([^<]*)<\/sup>)|(<sub>([^<]*)<\/sub>)/g;
   let last = 0, m;
-  const plain = s => { if (s) out.push(new TextRun({ text: s, font: BODY, size: PT(11), ...base })); };
+  const plain = s => pushStyledText(out, s, base);
   while ((m = re.exec(text)) !== null) {
     plain(text.slice(last, m.index));
-    if (m[1])      out.push(new ExternalHyperlink({ link: m[3], children: [new TextRun({ text: m[2], font: BODY, size: PT(11), style: "Hyperlink", ...base })] }));
-    else if (m[4]) out.push(new TextRun({ text: m[5], font: BODY, size: PT(11), bold: true, ...base }));
-    else if (m[6]) out.push(new TextRun({ text: m[7], font: BODY, size: PT(11), italics: true, ...base }));
-    else if (m[8]) out.push(new TextRun({ text: m[9], font: "Consolas", size: PT(10), ...base }));
-    else if (m[10])out.push(new TextRun({ text: m[11], font: BODY, size: PT(11), superScript: true, ...base }));
+    if (m[1])      out.push(new ExternalHyperlink({ link: m[3], children: [new TextRun({ text: m[2], font: BODY, size: PT(BODY_PT), style: "Hyperlink", ...base })] }));
+    else if (m[4]) pushStyledText(out, m[5], { bold: true, ...base });
+    else if (m[6]) pushStyledText(out, m[7], { italics: true, ...base });
+    else if (m[8]) out.push(new TextRun({ text: m[9], font: "Consolas", size: PT(BODY_PT - 1), ...base }));
+    else if (m[10]) pushStyledText(out, m[11], { superScript: true, ...base });
+    else if (m[12]) pushStyledText(out, m[13], { subScript: true, ...base });
     last = re.lastIndex;
   }
   plain(text.slice(last));
-  return out.length ? out : [new TextRun({ text: "", font: BODY, size: PT(11) })];
+  return out.length ? out : [new TextRun({ text: "", font: BODY, size: PT(BODY_PT) })];
 }
 
 const P = (text, opts = {}) => new Paragraph({
@@ -89,6 +103,41 @@ function imageParagraph(rel){
   });
 }
 
+function equationTable(formula, num) {
+  const NONE = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+  const eqW = Math.floor(COL_W * 0.86), numW = COL_W - eqW;
+  return new Table({
+    width: { size: COL_W, type: WidthType.DXA },
+    columnWidths: [eqW, numW],
+    borders: { top: NONE, bottom: NONE, left: NONE, right: NONE, insideHorizontal: NONE, insideVertical: NONE },
+    rows: [new TableRow({
+      cantSplit: true,
+      children: [
+        new TableCell({
+          width: { size: eqW, type: WidthType.DXA },
+          borders: { top: NONE, bottom: NONE, left: NONE, right: NONE },
+          margins: { top: 40, bottom: 40, left: 40, right: 40 },
+          children: [new Paragraph({
+            children: runs(formula, { font: "Cambria Math", size: PT(BODY_PT) }),
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 40, after: 40, line: 240 },
+          })],
+        }),
+        new TableCell({
+          width: { size: numW, type: WidthType.DXA },
+          borders: { top: NONE, bottom: NONE, left: NONE, right: NONE },
+          margins: { top: 40, bottom: 40, left: 20, right: 20 },
+          children: [new Paragraph({
+            children: [new TextRun({ text: num, font: BODY, size: PT(BODY_PT) })],
+            alignment: AlignmentType.RIGHT,
+            spacing: { before: 40, after: 40, line: 240 },
+          })],
+        }),
+      ],
+    })],
+  });
+}
+
 let ragged = true;             // front matter, then again in References
 const kids = [];
 const wide = [];               // parallel to kids: true = must span both columns
@@ -102,6 +151,9 @@ for (let i = 0; i < lines.length; i++) {
 
   const im = L.match(/^!\[[^\]]*\]\(([^)]+)\)\s*$/);
   if (im) { push(imageParagraph(im[1]), true); continue; }
+
+  const eq = L.match(/^\$\$\s*(.+?)\s*\|\s*(\(\d+\))\s*\$\$\s*$/);
+  if (eq) { push(equationTable(eq[1], eq[2]), false); continue; }
 
   if (L.startsWith('|')) {                       // table
     const blk = [];
@@ -173,7 +225,7 @@ const heading = (size) => ({
 
 const doc = new Document({
   creator: "Bharathikannan Ilanchezhiyan",
-  title: "Composition Shortcuts and Verbatim Train-Test Leakage in a Widely Used Enhancer Benchmark",
+  title: "Composition Shortcuts and Verbatim Train-Test Leakage in the iEnhancer-2L Benchmark",
   styles: {
     default: {
       document: { run: { font: BODY, size: PT(BODY_PT) }, paragraph: { spacing: { after: 120, line: 259 } } },

@@ -244,8 +244,11 @@ def predict(settings: Settings, sequence: str) -> dict[str, Any]:
     if isinstance(probs, float):
         probs = [probs]
 
+    from app.ml import composition_baseline
+
     labels = _META.get("labels", ["negative", "positive"])
     best = max(range(len(probs)), key=lambda i: probs[i])
+    baseline = composition_baseline.score_windows(windows, labels)
     return {
         "probability": probs[best],
         "prediction": labels[1] if probs[best] >= 0.5 else labels[0],
@@ -257,6 +260,7 @@ def predict(settings: Settings, sequence: str) -> dict[str, Any]:
         "window_bp": window,
         "sequence_bp": len(sequence),
         "inference_seconds": round(time.perf_counter() - started, 4),
+        "baseline": baseline,
         "model": {
             "source": _INFO.get("source"),
             "revision": _INFO.get("revision"),

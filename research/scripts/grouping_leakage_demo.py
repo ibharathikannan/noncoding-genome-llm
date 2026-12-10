@@ -10,8 +10,8 @@ positive it was derived from. The result is an AUROC far BELOW 0.5.
 Group the pair into the same fold and the same model scores exact chance,
 which is the correct answer for a composition-matched control.
 
-This number is quoted in docs/FINAL_RESEARCH_SUMMARY.md, so it is computed
-and saved here rather than recorded in a docstring.
+This number is quoted in the paper (Section 2.2), so it is computed and
+saved here rather than recorded in a docstring.
 
     python scripts/grouping_leakage_demo.py
 
@@ -38,6 +38,16 @@ def main(argv=None) -> int:
     csv_path = ROOT / "data" / "promoters_chr22_shuf3.csv"
     out_path = ROOT / "runs" / "chr22-3mer-long" / "grouping_leakage_demo.json"
     folds, seed = 10, 42
+
+    if not csv_path.exists():
+        print(
+            f"missing dataset: {csv_path.relative_to(ROOT)}\n"
+            "It is rebuilt rather than committed (it is ~0.9 MB of derived\n"
+            "sequence). Build it first, which also fetches the chromosome:\n"
+            "    python scripts/build_promoter_dataset.py",
+            file=sys.stderr,
+        )
+        return 2
 
     rows = list(csv.DictReader(open(csv_path, newline="", encoding="utf-8")))
     seqs = [r["sequence"] for r in rows]

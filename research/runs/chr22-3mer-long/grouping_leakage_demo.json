@@ -12,7 +12,7 @@
       "batch_size": 0,
       "total_params": 67,
       "trainable_params": 67,
-      "elapsed_seconds": 0.19,
+      "elapsed_seconds": 0.39,
       "collapsed_folds": 0,
       "per_fold": [
         {
@@ -211,7 +211,7 @@
       "batch_size": 0,
       "total_params": 67,
       "trainable_params": 67,
-      "elapsed_seconds": 0.03,
+      "elapsed_seconds": 0.04,
       "collapsed_folds": 0,
       "per_fold": [
         {

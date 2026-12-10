@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Dna, Loader2, TriangleAlert } from "lucide-react";
 import { RequirePermission } from "@/components/RequirePermission";
 import { GroupedBarChart } from "@/components/charts/BarChart";
 import { ChartCard, dataTableClass } from "@/components/charts/shared";
 import { Alert, Badge, Button, Card, Disclosure, PageHeader, Stat, Textarea } from "@/components/ui";
+import { BaseLegend, SequenceBlock, cleanSequence, composition } from "@/components/sequence/Sequence";
 import { useAuth } from "@/lib/auth";
 import { formatCount, formatMetric } from "@/lib/format";
 import { useFetch } from "@/lib/hooks";
@@ -31,6 +32,8 @@ CCCCGGAGGCGTAGCCGGCTGCGGAGGCGAAGAGGTGGCAGCGCGAGCTGGGACCAGCGT`;
 function PredictPanel() {
   const { can } = useAuth();
   const [sequence, setSequence] = useState("");
+  // What the model will actually receive: FASTA header and whitespace gone.
+  const cleaned = useMemo(() => cleanSequence(sequence), [sequence]);
   const [result, setResult] = useState<PredictResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -90,12 +93,22 @@ function PredictPanel() {
               Load example
             </Button>
             <span className="text-xs text-muted">
-              {sequence.replace(/^>.*$/gm, "").replace(/\s/g, "").length} bases
+              {cleaned.length} bases
+              {cleaned.length > 0 && ` \u00b7 GC ${composition(cleaned).gc.toFixed(3)}`}
             </span>
             {!can("p8:predict") && (
               <Badge tone="amber">Your role does not include p8:predict</Badge>
             )}
           </div>
+          {cleaned.length > 0 && (
+            <div className="mt-4 space-y-2">
+              <SequenceBlock seq={cleaned.slice(0, 600)} />
+              {cleaned.length > 600 && (
+                <p className="text-xs text-muted">Showing the first 600 of {cleaned.length} bases.</p>
+              )}
+              <BaseLegend />
+            </div>
+          )}
           {error && (
             <div className="mt-4">
               <Alert>{error}</Alert>
@@ -103,7 +116,7 @@ function PredictPanel() {
           )}
         </Card>
 
-        {result && <Result result={result} />}
+        {result && <Result result={result} modelParams={model?.parameters ?? null} />}
 
         <Card className="p-6">
           <h2 className="flex items-center gap-2 text-sm font-semibold">
@@ -216,20 +229,99 @@ function ModelCard({ status }: { status: ReturnType<typeof useModelStatus> }) {
   );
 }
 
-function Result({ result }: { result: PredictResponse }) {
+function Result({ result, modelParams }: { result: PredictResponse; modelParams: number | null }) {
   const positive = result.probability >= 0.5;
+  const baseline = result.baseline ?? null;
+  const basePos = baseline ? baseline.probability >= 0.5 : false;
+  const agree = baseline ? positive === basePos : false;
+  const diff = baseline ? Math.abs(result.probability - baseline.probability) : 0;
+
   return (
     <>
       <Card className="grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
-          label="Prediction"
+          label="LOGO prediction"
           value={<Badge tone={positive ? "green" : "neutral"}>{result.prediction}</Badge>}
           hint={`Threshold 0.50 on ${result.labels[1]}`}
         />
-        <Stat label="Probability" value={formatMetric(result.probability, 3)} tone="brand" hint="Highest-scoring window." />
+        <Stat label="LOGO probability" value={formatMetric(result.probability, 3)} tone="brand" hint="Highest-scoring window." />
         <Stat label="Sequence" value={`${formatCount(result.sequence_bp)} bp`} hint={`${result.windows.length} window${result.windows.length === 1 ? "" : "s"} of ${result.window_bp} bp`} />
         <Stat label="Inference" value={`${(result.inference_seconds * 1000).toFixed(0)} ms`} hint="CPU." />
       </Card>
+
+      {baseline && (
+        <Card className="p-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold">Side-by-side control: pretrained transformer vs. composition-only baseline</h2>
+              <p className="mt-1 text-xs text-muted">
+                The exact same sequence scored by both the fine-tuned LOGO encoder and an order-blind logistic regression on GC, CpG O/E, AT-skew, and 64 trinucleotide frequencies.
+              </p>
+            </div>
+            <Badge tone={agree ? "amber" : "green"}>
+              {agree ? `Both call ${result.prediction}` : "Models disagree"}
+            </Badge>
+          </div>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="rounded-lg border border-border/70 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium uppercase tracking-wide text-muted">
+                  Pretrained LOGO ({modelParams ? formatCount(modelParams) : "0.91M"} params)
+                </span>
+                <Badge tone={positive ? "green" : "neutral"}>{result.prediction}</Badge>
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="font-mono text-2xl font-semibold text-brand-700">
+                  {formatMetric(result.probability, 3)}
+                </span>
+                <span className="text-xs text-muted">sequence-order aware</span>
+              </div>
+              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface-2">
+                <div
+                  className="h-full rounded-full bg-brand-600 transition-all"
+                  style={{ width: `${Math.min(100, Math.max(0, result.probability * 100))}%` }}
+                />
+              </div>
+              <p className="mt-2 text-xs text-muted">
+                2-layer ALBERT encoder pretrained on chr22, fine-tuned on EPDnew promoters.
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-border/70 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium uppercase tracking-wide text-muted">
+                  Composition LR ({baseline.parameters} params · 67 features + intercept)
+                </span>
+                <Badge tone={basePos ? "green" : "neutral"}>{baseline.prediction}</Badge>
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="font-mono text-2xl font-semibold text-ink">
+                  {formatMetric(baseline.probability, 3)}
+                </span>
+                <span className="text-xs text-muted">order-blind</span>
+              </div>
+              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface-2">
+                <div
+                  className="h-full rounded-full bg-ink/70 transition-all"
+                  style={{ width: `${Math.min(100, Math.max(0, baseline.probability * 100))}%` }}
+                />
+              </div>
+              <p className="mt-2 text-xs text-muted">
+                GC {baseline.gc.toFixed(3)} · CpG O/E {baseline.cpg_oe.toFixed(2)}
+                {baseline.cv_auroc != null && ` · 10-fold CV AUROC ${baseline.cv_auroc.toFixed(3)}`}
+                {baseline.cv_f1 != null && ` / F1 ${baseline.cv_f1.toFixed(3)}`}
+              </p>
+            </div>
+          </div>
+
+          <p className="mt-4 text-xs leading-relaxed text-muted">
+            {agree
+              ? `On this sequence the 68-parameter order-blind control reaches ${formatMetric(baseline.probability, 3)} versus LOGO's ${formatMetric(result.probability, 3)} (gap ${diff.toFixed(3)}) — illustrating how strongly base composition alone drives promoter separation on non-matched negatives.`
+              : `Here the two models disagree (LOGO ${formatMetric(result.probability, 3)} vs. composition control ${formatMetric(baseline.probability, 3)}, gap ${diff.toFixed(3)}), pointing to positional signal beyond nucleotide frequencies alone.`}
+          </p>
+        </Card>
+      )}
 
       {result.windows.length > 1 && (
         <ChartCard
@@ -243,7 +335,8 @@ function Result({ result }: { result: PredictResponse }) {
                   <th>Window</th>
                   <th>Start</th>
                   <th>End</th>
-                  <th>Probability</th>
+                  <th>LOGO</th>
+                  {baseline && <th>67-feat Comp LR</th>}
                 </tr>
               </thead>
               <tbody>
@@ -253,6 +346,7 @@ function Result({ result }: { result: PredictResponse }) {
                     <td>{formatCount(w.start)}</td>
                     <td>{formatCount(w.end)}</td>
                     <td>{formatMetric(w.probability, 3)}</td>
+                    {baseline && <td>{formatMetric(baseline.windows[i], 3)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -262,7 +356,12 @@ function Result({ result }: { result: PredictResponse }) {
           <GroupedBarChart
             groups={result.windows.map((w) => `${formatCount(w.start)}–${formatCount(w.end)} bp`)}
             groupNotes={result.windows.map((_, i) => `window ${i + 1}`)}
-            series={[{ label: "Promoter probability", values: result.windows.map((w) => w.probability) }]}
+            series={[
+              { label: "Pretrained LOGO", values: result.windows.map((w) => w.probability) },
+              ...(baseline
+                ? [{ label: "Composition LR (68 params)", values: baseline.windows }]
+                : []),
+            ]}
             max={1}
             referenceAt={{ value: 0.5, label: "decision threshold 0.50" }}
             formatValue={(v) => v.toFixed(2)}

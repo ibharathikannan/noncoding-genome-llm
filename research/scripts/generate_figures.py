@@ -70,7 +70,7 @@ def make_fig1() -> None:
                 (0.8173, "iEnhancer-EL pub. (0.8173)", "#4b5563", ":"),
                 (0.7704, "Tan et al. 2019 pub. (0.7704)", "#9ca3af", "-."),
             ],
-            (0.74, 0.875),
+            (0.74, 0.900),
         ),
         (
             axes[1],
@@ -81,7 +81,7 @@ def make_fig1() -> None:
                 (0.6231, "1-param GC only (0.6231)", "#d97706", "--"),
                 (0.6714, "Tan et al. 2019 pub. (0.6714)", "#9ca3af", "-."),
             ],
-            (0.55, 0.90),
+            (0.55, 0.98),
         ),
     ]
 
@@ -113,7 +113,9 @@ def make_fig1() -> None:
         ax.set_ylabel("Independent Test AUROC (5-seed mean ± SD)")
         ax.set_ylim(*ylim)
         ax.grid(axis="y", linestyle=":", alpha=0.45)
-        ax.legend(fontsize=7.8, loc="lower right", framealpha=0.92)
+        # Upper left: the tallest bars are on the right in both panels, and the
+        # extra headroom above keeps the box clear of the delta annotations.
+        ax.legend(fontsize=7.8, loc="upper left", framealpha=0.95)
 
     fig.suptitle("iEnhancer-2L Benchmark Audit: Composition Shortcut & Verbatim Train/Test Leakage", fontsize=13, fontweight="bold", y=1.02)
     out = FIG_DIR / "fig1_enhancer_leakage_audit.png"
@@ -130,7 +132,7 @@ def make_fig2() -> None:
     nt_pool_mcc, _ = _mean_sd(p2["promoters_shuf3"]["ntv2_pooled_linear"], "mcc")
 
     rows = [
-        ("67-param Comp LR (68 params)", 0.5000, 0.0000, "#9ca3af"),
+        ("Composition LR (67 coefficients + intercept)", 0.5000, 0.0000, "#9ca3af"),
         ("LOGO Pretrained [CLS] (0.91M, MLM 0.154)", 0.6411, 0.1983, "#60a5fa"),
         ("LOGO Scratch Pooled MLP* (1.10M, 15/50 col)", 0.6938, 0.2795, "#93c5fd"),
         ("LOGO Pretrained Pooled Linear (0.91M, Rung C)", 0.7775, 0.4116, "#2563eb"),

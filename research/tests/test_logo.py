@@ -297,7 +297,7 @@ def test_mlm_loss_decreases_on_learnable_data():
     losses = []
     for _ in range(60):
         out = model(**batch)
-        losses.append(float(out["loss"]))
+        losses.append(float(out["loss"].detach().item()))
         out["loss"].backward(); opt.step(); opt.zero_grad(set_to_none=True)
     assert losses[-1] < losses[0] - 0.3, f"{losses[0]:.3f} -> {losses[-1]:.3f}"
 

@@ -17,6 +17,20 @@ class WindowScore(BaseModel):
     probability: float
 
 
+class CompositionControl(BaseModel):
+    """Side-by-side order-blind 67-feature composition baseline score."""
+
+    name: str
+    parameters: int
+    probability: float
+    prediction: str
+    windows: list[float] = Field(default_factory=list)
+    gc: float
+    cpg_oe: float
+    cv_auroc: float | None = None
+    cv_f1: float | None = None
+
+
 class PredictResponse(BaseModel):
     probability: float
     prediction: str
@@ -28,6 +42,7 @@ class PredictResponse(BaseModel):
     sequence_bp: int
     inference_seconds: float
     model_: dict[str, Any] = Field(default_factory=dict, alias="model")
+    baseline: CompositionControl | None = None
 
     model_config = {"populate_by_name": True}
 
